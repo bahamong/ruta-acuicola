@@ -2,8 +2,25 @@ import { render } from 'preact'
 import '@fontsource-variable/overpass/wght.css'
 import './estilos.css'
 import { App } from './App'
+import { iniciar } from './estado/almacen'
 
-render(<App />, document.getElementById('app')!)
+const raiz = document.getElementById('app')!
+iniciar().then(
+  () => {
+    raiz.textContent = ''
+    render(<App />, raiz)
+  },
+  (e: Error) => {
+    raiz.textContent = ''
+    render(
+      <div class="vacio" role="alert">
+        <p>{e.message}</p>
+        <button class="boton principal" onClick={() => location.reload()}>Reintentar</button>
+      </div>,
+      raiz,
+    )
+  },
+)
 
 if (import.meta.env.PROD) {
   // Tras publicar una versión nueva, una pestaña vieja pide archivos que ya no existen.

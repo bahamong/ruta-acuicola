@@ -20,6 +20,8 @@ const TRAZOS = {
   pausa: 'M9 5v14M15 5v14',
   seguir: 'M8 5l11 7-11 7z',
   atras: 'M15 5l-7 7 7 7',
+  buscar: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5',
+  abajo: 'M6 9l6 6 6-6',
   encuadrar: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
 } as const
 export type NombreIcono = keyof typeof TRAZOS

@@ -7,6 +7,18 @@ export interface Lugar {
   departamento: string
   lat: number
   lng: number
+  /** Código DANE del municipio. Con él, las distancias salen de la red vial real. */
+  cod?: string
+  /** Cómo se llega cuando no hay carretera. */
+  acceso?: 'rio' | 'mar' | 'aire'
+  /** COP por tonelada que cuesta llegar sin carretera, además del flete. */
+  recargo?: number
+  /** De dónde salen sus cifras. Lo escrito a mano no lleva marca. */
+  dato?: 'oficial' | 'estimado'
+  /** Explica en una frase el origen de sus cifras. */
+  nota?: string
+  /** Está fuera de la zona elegida, pero la abastece. */
+  externo?: boolean
 }
 
 export interface Estacion extends Lugar {
@@ -66,9 +78,16 @@ export interface Vehiculo {
 }
 
 export interface Parametros {
+  /**
+   * compartido: cada carga paga su parte del camión, como en un servicio de carga.
+   * viajes: se pagan viajes completos, como con flota propia.
+   */
+  flete: 'compartido' | 'viajes'
+  /** COP que se cobran al decidir por cada kg de CO₂. No entra en la ganancia. */
+  precioCo2: number
   /** Estación → acopio. */
   camion: Vehiculo
-  /** Acopio → supermercado. */
+  /** Acopio → mercado. */
   furgon: Vehiculo
   /** Parte del costo por km que es combustible (0 a 1). */
   parteCombustible: number
@@ -91,8 +110,12 @@ export interface Parametros {
 }
 
 export interface Red {
+  /** Zona de la que salió la red. Falta en las redes hechas a mano. */
+  ambito?: import('./catalogo').Ambito
   nodos: Nodo[]
   ajustes: AjusteRuta[]
+  /** Municipios por los que no se puede pasar (código DANE). */
+  pasosCerrados?: string[]
   parametros: Parametros
   /** km medidos por carretera, por id de ruta. Tienen prioridad sobre la línea recta. */
   kmCarretera?: Record<string, number>
@@ -107,6 +130,8 @@ export interface Ruta {
   /** COP por viaje, ida y vuelta. */
   costoViaje: number
   carga: number
+  /** COP por tonelada que se pagan aparte del viaje: río, mar o avión. */
+  recargo: number
   co2Viaje: number
   /** Parte del producto que llega (0 a 1). */
   rendimiento: number
@@ -120,6 +145,7 @@ export interface Envio {
   sale: number
   /** t que llegan. */
   llega: number
+  /** Con flete compartido puede ser una fracción de viaje. */
   viajes: number
   costo: number
 }
@@ -147,7 +173,7 @@ export interface Cuentas {
 export interface Plan {
   envios: Envio[]
   acopios: UsoAcopio[]
-  /** t no entregadas por supermercado, sumando los días. */
+  /** t no entregadas por mercado, sumando los días. */
   faltante: Record<string, number>
   cuentas: Cuentas
   comprado: number
@@ -158,5 +184,7 @@ export interface Plan {
   co2: number
   /** Ganancia máxima teórica: ningún plan puede superarla. */
   cota: number
+  /** Lo que la búsqueda pudo dejar sin mejorar. Diferencias menores no dicen nada. */
+  margen: number
   segundos: number
 }

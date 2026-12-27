@@ -1,6 +1,6 @@
 import { evaluar } from './evaluar'
 import type { Decision } from './modelo'
-import { acopios, construirRutas, estaciones, mercados } from './red'
+import { acopios, construirRutas, costoTonelada, estaciones, mercados } from './red'
 import type { Red } from './tipos'
 
 export interface ResultadoGenetico {
@@ -47,7 +47,7 @@ export function genetico(
       .sort((p, q) => costoPorTonelada(p) - costoPorTonelada(q)),
   )
   function costoPorTonelada({ e, r }: { e: number; r: number }) {
-    return (E[e].costo + rutas[r].costoViaje / rutas[r].carga) / rutas[r].rendimiento
+    return (E[e].costo + costoTonelada(rutas[r])) / rutas[r].rendimiento
   }
 
   const decodificar = (g: Int8Array): Decision => {

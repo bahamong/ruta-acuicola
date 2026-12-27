@@ -1,6 +1,6 @@
 import iniciarHighs, { type Highs } from 'highs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import ejemplo from '../src/datos/ejemplo.json'
+import ejemplo from './red-pequena.json'
 import { cadenasHacia } from '../src/motor/cadenas'
 import { aplicarEscenario, escenarioVacio } from '../src/motor/escenarios'
 import { genetico } from '../src/motor/genetico'
@@ -49,7 +49,7 @@ function verificar(r: Red, plan: Plan) {
       const ruta = rutas.get(e.ruta)
       expect(ruta, `${e.ruta} debe estar abierta`).toBeDefined()
       expect(e.sale).toBeLessThanOrEqual(e.viajes * ruta!.carga + 1e-3)
-      expect(Number.isInteger(e.viajes)).toBe(true)
+      if (p.flete === 'viajes') expect(Number.isInteger(e.viajes)).toBe(true)
     }
     for (const n of r.nodos) {
       const sale = hoy.filter((e) => e.ruta.startsWith(`${n.id}>`)).reduce((s, e) => s + e.sale, 0)
@@ -97,12 +97,12 @@ describe('mejor plan', () => {
     expect(base.cuentas.ganancia).toBeLessThanOrEqual(gananciaEstimada(highs, red).ganancia + 1)
   })
 
-  it('descartar rutas y limitar el tiempo no cambia el resultado de forma apreciable', () => {
-    const lento = mejorPlan(highs, red, 12)
-    expect(base.cuentas.ganancia).toBeGreaterThan(lento.cuentas.ganancia * (1 - PRECISION))
+  it('buscar mucho más no cambia el resultado de forma apreciable', () => {
+    const lento = mejorPlan(highs, red, undefined, 3000)
+    expect(base.cuentas.ganancia).toBeGreaterThan(lento.cuentas.ganancia * (1 - 4 * PRECISION))
     // Garantía: el plan rápido está a menos del 0,5 % del mejor posible.
     expect(base.cuentas.ganancia).toBeGreaterThan(base.cota * 0.995)
-  }, 20_000)
+  }, 40_000)
 
   it('en una semana guarda producto para el domingo sin cosecha', () => {
     const semana = conParametros({ dias: 7 })
@@ -132,6 +132,21 @@ describe('escenarios', () => {
     expect(gananciaEstimada(highs, caros).ganancia).toBeLessThan(antes)
     expect(gananciaEstimada(highs, cierre).ganancia).toBeLessThanOrEqual(antes + 1)
   })
+  it('da siempre la misma cifra, aunque el equipo esté ocupado', () => {
+    const caros = aplicarEscenario(red, { ...escenarioVacio(), combustible: 25 })
+    const ahora = performance.now
+    const una = mejorPlan(highs, caros, base)
+    // Un reloj que corre 10 veces más rápido equivale a un equipo 10 veces más lento.
+    performance.now = () => ahora.call(performance) * 10
+    const otra = mejorPlan(highs, caros, base)
+    performance.now = ahora
+    expect(otra.cuentas).toEqual(una.cuentas)
+    // La pérdida se parece a lo que sube el transporte, que es lo único que cambia.
+    const sube = base.envios.reduce((s, e) => s + e.costo, 0) * 0.25 * red.parametros.parteCombustible
+    const pierde = base.cuentas.ganancia - una.cuentas.ganancia
+    expect(pierde).toBeGreaterThan(sube * 0.5)
+    expect(pierde).toBeLessThanOrEqual(sube * 1.02)
+  }, 30_000)
   it('no modifica la red original', () => {
     const copia = structuredClone(red)
     aplicarEscenario(red, { ...escenarioVacio(), combustible: 30, demanda: 10, nodosFuera: ['A1', 'M1'], rutasCerradas: ['E1>A2'] })

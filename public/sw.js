@@ -1,7 +1,7 @@
 // Permite abrir la aplicación sin conexión y más rápido la segunda vez.
 // Los archivos de assets/ llevan un código único en el nombre: nunca cambian.
-const CAJA = 'ruta-acuicola-v1'
-const MAXIMO = 60
+const CAJA = 'ruta-acuicola-v2'
+const MAXIMO = 80
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {

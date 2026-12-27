@@ -4,17 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Ruta Acuícola</title>
-    <meta name="description" content="Planea la distribución de pescado entre estaciones, acopios y supermercados: rutas, viajes, escenarios y riesgos, calculados en tu navegador." />
+    <meta name="description" content="Planea la distribución de pescado de los 1.122 municipios de Colombia: granjas, acopios, mercados, vías, escenarios e inversión con datos reales, calculados en tu navegador." />
     <meta name="theme-color" content="#0b5d43" />
     <meta property="og:title" content="Ruta Acuícola" />
-    <meta property="og:description" content="Del estanque al supermercado con la mayor ganancia posible. Calculado en tu navegador." />
+    <meta property="og:description" content="El pescado de cultivo de Colombia, de la granja al mercado con la mayor ganancia posible." />
     <meta property="og:type" content="website" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://router.project-osrm.org; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <link rel="preload" href="/src/datos/nacional/catalogo.json" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="/src/datos/nacional/vias.json" as="fetch" crossorigin="anonymous" />
     <link rel="icon" href="%BASE_URL%icono.svg" type="image/svg+xml" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="carga" role="status">Abriendo las vías y los municipios de Colombia…</div></div>
     <noscript>Ruta Acuícola necesita JavaScript para calcular.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

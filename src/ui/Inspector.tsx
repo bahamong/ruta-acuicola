@@ -1,11 +1,13 @@
-import { useState } from 'preact/hooks'
-import { ajustarRuta, borrarNodo, cambiar, editarNodo, seleccionar, usar, type Calculado } from '../estado/almacen'
+import { useMemo, useState } from 'preact/hooks'
+import { ajustarRuta, borrarNodo, cambiar, crearEscenario, editarNodo, irA, seleccionar, usar, type Calculado } from '../estado/almacen'
 import { cadenasHacia } from '../motor/cadenas'
-import { kmAutomatico, rutaEntre } from '../motor/red'
-import type { Nodo } from '../motor/tipos'
+import { kmAutomatico, nodoDe, rutaEntre } from '../motor/red'
+import type { Lugar, Nodo } from '../motor/tipos'
+import { extremosDeVia } from '../motor/vias'
 import { Campo, CampoTexto } from './Campo'
-import { corto, decimal, dinero, plural, TIPO, toneladas } from './formato'
+import { corto, decimal, dinero, municipioDe, TIPO, toneladas, viajes } from './formato'
 import { Icono, Marca } from './Icono'
+import { sumarTramos, trazosDe } from './trazado'
 
 const M = 1e6
 
@@ -16,8 +18,9 @@ export function Inspector({ c, soloLectura }: { c: Calculado; soloLectura?: bool
   if (!sel) return null
   const cuerpo =
     sel.tipo === 'nodo' ? <DetalleNodo key={sel.id} id={sel.id} c={c} ver={soloLectura} />
+    : sel.tipo === 'via' ? <DetalleVia key={sel.id} via={Number(sel.id)} c={c} />
     : <DetalleRuta key={sel.id} id={sel.id} c={c} ver={soloLectura} />
-  const existe = sel.id.split('>').every((id) => red.nodos.some((n) => n.id === id))
+  const existe = sel.tipo === 'via' || sel.id.split('>').every((id) => nodoDe(red, id))
   return (
     <section class="inspector">
       <button class="volver" onClick={() => seleccionar(null)}><Icono n="atras" t={18} /> Volver al resumen</button>
@@ -26,32 +29,95 @@ export function Inspector({ c, soloLectura }: { c: Calculado; soloLectura?: bool
   )
 }
 
-function Envios({ id, c }: { id: string; c: Calculado }) {
-  const dia = usar((e) => e.dia)
-  const nombre = (x: string) => corto(c.red.nodos.find((n) => n.id === x)?.nombre ?? x)
-  const hoy = c.plan.envios.filter((e) => e.dia === dia && e.ruta.split('>').includes(id))
-  if (!hoy.length) return <p class="nota">No participa en el plan{c.red.parametros.dias > 1 ? ' de este día' : ''}.</p>
+const VISIBLES = 10
+function ListaEnvios({ filas }: { filas: { id: string; prefijo?: string; nombre: string; t: number; viajes: number }[] }) {
+  const [todos, setTodos] = useState(false)
+  const orden = [...filas].sort((a, b) => b.t - a.t)
   return (
-    <ul class="envios">
-      {hoy.map((e) => {
-        const [de, a] = e.ruta.split('>')
-        const sale = de === id
-        return (
-          <li key={e.ruta}>
-            <button onClick={() => seleccionar({ tipo: 'ruta', id: e.ruta })}>
-              <span><small>{sale ? 'Hacia' : 'Desde'}</small> {nombre(sale ? a : de)}</span>
-              <span class="num">{toneladas(sale ? e.sale : e.llega)}<small>{plural(e.viajes, 'viaje', 'viajes')}</small></span>
+    <>
+      <ul class="envios">
+        {orden.slice(0, todos ? undefined : VISIBLES).map((f) => (
+          <li key={f.id}>
+            <button onClick={() => seleccionar({ tipo: 'ruta', id: f.id })}>
+              <span>{f.prefijo && <small>{f.prefijo}</small>} {f.nombre}</span>
+              <span class="num">{toneladas(f.t)}<small>{viajes(f.viajes)}</small></span>
             </button>
           </li>
-        )
+        ))}
+      </ul>
+      {orden.length > VISIBLES && <button class="enlace" onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver los ${orden.length} envíos`}</button>}
+    </>
+  )
+}
+
+function Envios({ id, c }: { id: string; c: Calculado }) {
+  const dia = usar((e) => e.dia)
+  const hoy = trazosDe(c.red, c.plan, dia).filter((r) => r.de.id === id || r.a.id === id)
+  if (!hoy.length) return <p class="nota">No participa en el plan{c.red.parametros.dias > 1 ? ' de este día' : ''}.</p>
+  return (
+    <ListaEnvios
+      filas={hoy.map((r) => {
+        const sale = r.de.id === id
+        return { id: r.id, prefijo: sale ? 'Hacia' : 'Desde', nombre: corto((sale ? r.a : r.de).nombre), t: r.t, viajes: r.viajes }
       })}
-    </ul>
+    />
+  )
+}
+
+/** Un tramo de carretera con todo lo que pasa por él. */
+function DetalleVia({ via, c }: { via: number; c: Calculado }) {
+  const dia = usar((e) => e.dia)
+  const pasan = trazosDe(c.red, c.plan, dia).filter((r) => r.vias.some((s) => Math.abs(s) - 1 === via))
+  const t = sumarTramos(pasan).get(via)
+  const extremos = extremosDeVia(via)
+  const [a, b] = extremos.map(municipioDe)
+  const probar = (cod: string) => {
+    crearEscenario({ nombre: `Sin paso por ${municipioDe(cod)}`, pasosCerrados: [cod] })
+    seleccionar(null)
+    irA('escenarios')
+  }
+  return (
+    <>
+      <header>
+        <h2>Vía {a} a {b}</h2>
+        <p>{t ? `Pasan ${toneladas(t.recogida + t.entrega)} de pescado` : 'El plan no usa esta vía'}</p>
+      </header>
+      {t && (
+        <dl class="datos dos">
+          <div><dt>Hacia acopios</dt><dd>{toneladas(t.recogida)}</dd></div>
+          <div><dt>Hacia mercados</dt><dd>{toneladas(t.entrega)}</dd></div>
+        </dl>
+      )}
+      <h3>¿Y si se cierra?</h3>
+      <p class="nota">Crea un escenario sin paso por uno de los dos municipios. El plan busca otras vías y otros proveedores.</p>
+      <div class="acciones">
+        {extremos.map((cod) => <button key={cod} class="boton" onClick={() => probar(cod)}>Cerrar el paso por {municipioDe(cod)}</button>)}
+      </div>
+      {pasan.length > 0 && (
+        <>
+          <h3>Envíos que la usan</h3>
+          <ListaEnvios filas={pasan.map((r) => ({ id: r.id, nombre: `${corto(r.de.nombre)} a ${corto(r.a.nombre)}`, t: r.t, viajes: r.viajes }))} />
+        </>
+      )}
+    </>
+  )
+}
+
+const ACCESO = { rio: 'Se llega por río', mar: 'Se llega por mar', aire: 'Se llega por avión' }
+/** De dónde sale la cifra: nunca se presenta una estimación como dato oficial. */
+function Origen({ n }: { n: Lugar }) {
+  return (
+    <div class={`origen ${n.dato ?? 'propio'}`}>
+      <strong>{n.dato === 'oficial' ? 'Dato oficial' : n.dato === 'estimado' ? 'Dato estimado' : 'Dato tuyo'}</strong>
+      <p>{n.nota ?? 'Escrito a mano en este navegador.'}{n.externo && ' Está fuera de la zona elegida, pero la abastece.'}</p>
+      {n.acceso && <p>{ACCESO[n.acceso]}: suma {dinero((n.recargo ?? 0))} por tonelada al flete.</p>}
+    </div>
   )
 }
 
 function DetalleNodo({ id, c, ver }: { id: string; c: Calculado; ver?: boolean }) {
   const red = usar((e) => e.red)
-  const n = red.nodos.find((x) => x.id === id)
+  const n = nodoDe(red, id)
   const [seguro, setSeguro] = useState(false)
   if (!n) return null
   const poner = (k: string) => (v: number | undefined) => editarNodo(id, { [k]: v } as Partial<Nodo>)
@@ -59,8 +125,9 @@ function DetalleNodo({ id, c, ver }: { id: string; c: Calculado; ver?: boolean }
     <>
       <header>
         <h2><Marca tipo={n.tipo} /> {n.nombre}</h2>
-        <p>{TIPO[n.tipo]}{n.municipio && ` en ${n.municipio}`}{n.departamento && `, ${n.departamento}`}</p>
+        <p>{TIPO[n.tipo]}{n.municipio && n.municipio !== n.nombre && ` en ${n.municipio}`}{n.departamento && `, ${n.departamento}`}</p>
       </header>
+      <Origen n={n} />
       <h3>En este plan</h3>
       <Envios id={id} c={c} />
       {n.tipo === 'mercado' && <Cadenas id={id} c={c} />}
@@ -105,10 +172,10 @@ function DetalleNodo({ id, c, ver }: { id: string; c: Calculado; ver?: boolean }
   )
 }
 
-/** Las tres maneras más baratas de abastecer un supermercado. */
+/** Las tres maneras más baratas de abastecer un mercado. */
 function Cadenas({ id, c }: { id: string; c: Calculado }) {
-  const nombre = (x: string) => corto(c.red.nodos.find((n) => n.id === x)?.nombre ?? x)
-  const cadenas = cadenasHacia(c.red, id).slice(0, 3)
+  const nombre = (x: string) => corto(nodoDe(c.red, x)?.nombre ?? x)
+  const cadenas = useMemo(() => cadenasHacia(c.red, id).slice(0, 3), [c.red, id])
   if (!cadenas.length) return <p class="nota">Ningún acopio puede atenderlo: revisa las rutas cerradas y la calidad mínima.</p>
   return (
     <>
@@ -145,7 +212,7 @@ function DetalleRuta({ id, c, ver }: { id: string; c: Calculado; ver?: boolean }
         <dl class="datos">
           <div><dt>Salen</dt><dd>{toneladas(envio.sale)}</dd></div>
           <div><dt>Llegan</dt><dd>{toneladas(envio.llega)}</dd></div>
-          <div><dt>Viajes</dt><dd>{envio.viajes}</dd></div>
+          <div><dt>Viajes</dt><dd>{decimal(envio.viajes)}</dd></div>
           <div><dt>Costo</dt><dd>{dinero(envio.costo)}</dd></div>
         </dl>
       ) : (
@@ -153,13 +220,13 @@ function DetalleRuta({ id, c, ver }: { id: string; c: Calculado; ver?: boolean }
       )}
       {!ver && (
         <>
-          <h3>Condiciones de la vía</h3>
+          <h3>Condiciones de la ruta</h3>
           <label class="interruptor">
             <input type="checkbox" checked={!!ajuste?.cerrada} onChange={(e) => ajustarRuta(de, a, { cerrada: e.currentTarget.checked })} />
-            <span>Vía cerrada</span>
+            <span>Ruta cerrada</span>
           </label>
           <div class="campos">
-            <Campo etiqueta="Distancia" unidad="km" min={0.1} valor={ajuste?.km} automatico={decimal(kmAutomatico(red, o, d))} alCambiar={(km) => ajustarRuta(de, a, { km })} />
+            <Campo etiqueta="Distancia" unidad="km" min={0.1} valor={ajuste?.km} automatico={Number.isFinite(kmAutomatico(red, o, d)) ? decimal(kmAutomatico(red, o, d)) : 'Sin paso'} alCambiar={(km) => ajustarRuta(de, a, { km })} />
             <Campo
               etiqueta="Sobrecosto"
               unidad="%"

@@ -1,35 +1,43 @@
 # Ruta Acuícola
 
-Decide cada día de qué estación sale el pescado, por qué acopio pasa y a qué supermercado llega, para ganar lo máximo posible. Funciona en el navegador: no hay servidor, cuentas ni costos, y tus datos no salen de tu equipo.
+Planea la distribución del pescado de cultivo en toda Colombia: de qué granja sale, por qué acopio pasa y a qué mercado llega para ganar lo máximo posible. Funciona en el navegador, sin servidor, cuentas ni costos, y tus datos no salen de tu equipo.
 
 **[Abrir la aplicación](https://bahamong.github.io/ruta-acuicola/)**
 
-![Mapa del plan con las rutas desde las estaciones hasta los supermercados](docs/plan.webp)
+![Mapa de Colombia con el pescado que va de las granjas a los mercados por las carreteras](docs/plan.webp)
 
-La red de ejemplo tiene 6 estaciones, 10 acopios y 25 supermercados en Cundinamarca y Meta. Sus cifras son supuestas.
+Trae los 1.122 municipios del DANE con su población, producción piscícola, precios mayoristas y vías. Lo que no se publica por municipio está estimado, y cada cifra lo indica. [De dónde salen los datos](docs/datos.md).
 
 ## Qué puedes hacer
 
-- **Planear un día o una semana.** Viajes enteros, merma, capacidad, costo de abrir cada acopio, calidad mínima, multas por faltantes y producto guardado de un día para otro.
-- **Probar escenarios.** Cierra vías o lugares, cambia pedidos, cosecha, precios y combustible, y compáralos con el plan actual.
-- **Medir los riesgos.** Qué lugar o ruta duele más perder, qué dato mueve más la ganancia y qué pasa en 240 días simulados.
-- **Usar tus datos.** Edita en tablas o sobre el mapa, importa un CSV, mide distancias por carretera, deshaz cambios, comparte la red con un enlace e imprime el informe.
+- **Abrir cualquier zona.** El país, uno o varios departamentos, o un municipio con sus tiendas y centros poblados. `Ctrl+K` busca entre todos.
+- **Planear un día o una semana.** Con cupo y costo de cada acopio, merma, calidad mínima, multas por faltantes y producto guardado de un día para otro.
+- **Probar escenarios.** Cierra el paso por un municipio, cambia pedidos, precios o combustible, y compara hasta cuatro lado a lado.
+- **Decidir dónde invertir.** Prueba a ampliar acopios, abrir otros o producir más, y ordena lo que más aporta.
+- **Medir riesgos y emisiones.** Qué duele más perder, qué dato mueve más la ganancia y cuánto cuesta contaminar menos.
+- **Usar tus datos.** Edita en tablas o en el mapa, importa un CSV, guarda varias redes, comparte un enlace e imprime el informe.
 - **Trabajar sin conexión.** Después de la primera visita abre sin internet. El cálculo también, desde la primera vez que se usa.
 
-| Un escenario | El análisis | En el celular |
-| --- | --- | --- |
-| ![Cierre de la vía al Llano](docs/escenario.webp) | ![Análisis de riesgos](docs/analisis.webp) | <img src="docs/movil.webp" alt="La aplicación en un celular con tema oscuro" width="220"> |
+| Un municipio con sus tiendas | Escenarios lado a lado |
+| --- | --- |
+| ![Cali con sus supermercados](docs/municipio.webp) | ![Cuatro escenarios comparados](docs/escenario.webp) |
+
+| Cuánto cuesta llegar | En el celular |
+| --- | --- |
+| ![Tabla de costos de transporte entre acopios y mercados](docs/costos.webp) | <img src="docs/movil.webp" alt="La aplicación en un celular con tema oscuro" width="220"> |
 
 ## Cómo calcula
 
 El plan es un problema de programación lineal entera mixta. Lo resuelve [HiGHS](https://highs.dev), escrito en C++ y compilado a WebAssembly, en un proceso aparte que no congela la pantalla.
 
-Para responder rápido, el cálculo se detiene a los 1,5 segundos (6 en el plan semanal) y muestra a qué distancia puede estar, como mucho, del mejor plan posible. Los análisis masivos admiten fracciones de viaje, así que muestran tendencias y no cuentas exactas. El modelo completo está explicado en la sección «Cómo funciona» de la aplicación.
+La red nacional tiene más de 80.000 rutas posibles. El cálculo empieza con las más baratas y agrega otras solo si mejoran el resultado. El esfuerzo se limita por pasos y no por segundos, así que el resultado es el mismo en un equipo rápido o en uno lento. Como referencia, en un computador el país tarda unos 5 segundos y un departamento, menos de uno.
+
+El plan es lo que convendría si alguien coordinara toda la red. No describe cómo se mueve hoy el pescado.
 
 ## Liviana a propósito
 
-- El código inicial pesa menos de 110 kB comprimidos, y la integración continua falla si pasa de ahí.
-- El optimizador (1,4 MB) solo se descarga cuando hace falta calcular.
+- La primera visita descarga cerca de 215 kB comprimidos de código y datos, más las letras y el relieve. La integración continua falla si crece demasiado.
+- El plan del país viene calculado. El optimizador (1,4 MB) solo se descarga cuando cambias algo.
 - Los procesos de cálculo se cierran tras 15 segundos sin uso para devolver la memoria.
 
 ## Desarrollo
@@ -39,27 +47,28 @@ Requiere Node 22 o posterior.
 ```bash
 npm install
 npm run dev      # servidor local
-npm test         # motor y datos
+npm test         # motor, datos y los 1.122 municipios
 npm run build
 npm run e2e      # navegador; la primera vez: npx playwright install chromium
 ```
 
 | Carpeta | Contenido |
 | --- | --- |
-| `src/motor` | Modelo matemático, cuentas, escenarios y análisis. No depende de la interfaz |
+| `src/motor` | Modelo matemático, vías, escenarios, inversión y análisis. No depende de la interfaz |
 | `src/calculo` | Procesos en segundo plano |
-| `src/datos` | Red de ejemplo, CSV, enlaces, validación y distancias |
-| `src/estado` | Estado, historial y guardado local |
+| `src/datos` | Datos del país, CSV, enlaces y validación |
+| `src/estado` | Estado, historial y redes guardadas |
 | `src/ui`, `src/vistas` | Interfaz en Preact |
+| `datos` | [Programas que generan los datos](datos/LEEME.md) desde las fuentes públicas |
 
-Si cambias la red de ejemplo o el modelo, regenera el plan inicial con `node scripts/plan-ejemplo.mjs`.
+Si cambias los datos o el modelo, vuelve a calcular el plan inicial con `npm run plan`.
 
 ## Privacidad
 
-Todo se guarda en tu navegador. Solo hay dos conexiones externas, y ambas son opcionales: la capa de calles pide imágenes a OpenStreetMap, y «Medir por carretera» envía las coordenadas de tus lugares al servicio público de OSRM. Un enlace compartido contiene la red completa: quien lo tenga puede verla.
+Todo se guarda en tu navegador. La única conexión externa es opcional: la capa de calles pide imágenes a OpenStreetMap. Un enlace compartido lleva dentro tus cambios: quien lo tenga puede verlos.
 
 ## Créditos
 
-Relieve de [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), ríos y límites de [Natural Earth](https://www.naturalearthdata.com), calles de [OpenStreetMap](https://www.openstreetmap.org/copyright), distancias de [OSRM](https://project-osrm.org), mapa con [Leaflet](https://leafletjs.com) y tipografía [Overpass](https://overpassfont.org).
+Datos del [DANE](https://www.dane.gov.co), la [AUNAP](https://www.aunap.gov.co), el [Ministerio de Agricultura](https://www.minagricultura.gov.co), el [Ministerio de Transporte](https://www.mintransporte.gov.co) y el [INVIMA](https://www.invima.gov.co). Vías y tiendas de [Overture Maps](https://overturemaps.org) y [OpenStreetMap](https://www.openstreetmap.org/copyright), relieve de [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), ríos y límites de [Natural Earth](https://www.naturalearthdata.com). Mapa con [Leaflet](https://leafletjs.com) y tipografía [Overpass](https://overpassfont.org).
 
-Código con licencia [MIT](LICENSE).
+Este proyecto no es oficial ni tiene relación con esas entidades. Código con licencia [MIT](LICENSE); los datos conservan la de su fuente.

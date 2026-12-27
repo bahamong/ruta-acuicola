@@ -1,6 +1,7 @@
 import { planACsv } from '../datos/csv'
-import { cambiarParametros, irA, redEjemplo, seleccionar, usar, type Calculado } from '../estado/almacen'
-import { acopios } from '../motor/red'
+import { useState } from 'preact/hooks'
+import { cambiarParametros, irA, seleccionar, usar, type Calculado } from '../estado/almacen'
+import { acopios, mercados, nodoDe } from '../motor/red'
 import { Cuentas } from '../ui/Cuentas'
 import { Escenario2D } from '../ui/Escenario2D'
 import { corto, decimal, descargar, DIAS, entero, plural, porciento, toneladas } from '../ui/formato'
@@ -12,7 +13,8 @@ export function Plan() {
   const base = usar((e) => e.base)
   const red = usar((e) => e.red)
   const sel = usar((e) => e.seleccion)
-  if (!base) return <div class="vacio" role="status">Calculando el primer plan…</div>
+  const abriendo = usar((e) => e.abriendo)
+  if (!base || abriendo) return <div class="vacio" role="status">{abriendo ? 'Abriendo la red…' : `Calculando el plan de ${red.nodos.length} lugares…`}</div>
   // Mientras se recalcula, el mapa ya muestra los lugares nuevos.
   const espera = base.red !== red
   const c = espera ? { red, plan: base.plan } : base
@@ -27,8 +29,7 @@ export function Plan() {
 }
 
 function soloExistentes({ red, plan }: Calculado) {
-  const ids = new Set(red.nodos.map((n) => n.id))
-  return { ...plan, envios: plan.envios.filter((e) => e.dia < red.parametros.dias && e.ruta.split('>').every((x) => ids.has(x))) }
+  return { ...plan, envios: plan.envios.filter((e) => e.dia < red.parametros.dias && e.ruta.split('>').every((x) => nodoDe(red, x))) }
 }
 
 function Resumen({ c, espera }: { c: Calculado; espera: boolean }) {
@@ -39,8 +40,8 @@ function Resumen({ c, espera }: { c: Calculado; espera: boolean }) {
   return (
     <>
       <Letrero c={c} espera={espera} titulo={semana ? `Plan de ${p.dias} días` : 'Plan del día'} />
-      {red === redEjemplo && (
-        <p class="nota">Estás viendo una red de ejemplo con cifras supuestas. Cámbialas en <a href="#/datos">Datos</a> o tocando el mapa.</p>
+      {red.ambito && (
+        <p class="nota">Datos reales de producción, población, precios y vías. Lo que no se publica por municipio va estimado: <a href="#/modelo">mira de dónde sale cada cifra</a>.</p>
       )}
       <div class="fila-plazo">
         <span id="plazo">Planear</span>
@@ -49,13 +50,15 @@ function Resumen({ c, espera }: { c: Calculado; espera: boolean }) {
           <button aria-pressed={semana} onClick={() => cambiarParametros({ dias: 7 })}>Una semana</button>
         </div>
       </div>
+      {semana && espera && red.nodos.length > 700 && <p class="nota">Una semana de {entero(red.nodos.length)} lugares tarda cerca de medio minuto.</p>}
       <h3>De dónde sale la ganancia</h3>
       <Cuentas c={plan.cuentas} />
+      <Faltantes c={c} />
       <Ocupacion c={c} />
       {semana && <Inventario c={c} />}
       <h3>En la carretera</h3>
       <dl class="datos">
-        <div><dt>Viajes</dt><dd>{entero(plan.viajes)}</dd></div>
+        <div><dt>Viajes</dt><dd>{entero(Math.ceil(plan.viajes))}</dd></div>
         <div><dt>Recorrido</dt><dd>{entero(plan.km)} km</dd></div>
         <div><dt>CO₂</dt><dd>{decimal(plan.co2 / 1000)} t</dd></div>
         <div><dt>Se pierde</dt><dd>{toneladas(plan.comprado - plan.entregado)}</dd></div>
@@ -66,12 +69,36 @@ function Resumen({ c, espera }: { c: Calculado; espera: boolean }) {
       </div>
       <p class="nota">
         {brecha < 0.0005 ? 'No existe un plan mejor para estos datos.' : `Ningún plan posible gana más de un ${porciento(brecha, 1)} por encima de este.`}{' '}
-        Calculado en {decimal(plan.segundos)} s.
+        Calculado en {plan.segundos < 0.1 ? 'menos de una décima de segundo' : `${decimal(plan.segundos)} s`}.
       </p>
     </>
   )
 }
 
+function Faltantes({ c }: { c: Calculado }) {
+  const { red, plan } = c
+  const filas = Object.entries(plan.faltante).sort((a, b) => b[1] - a[1])
+  if (!filas.length) return null
+  const pide = new Map(mercados(red).map((m) => [m.id, m]))
+  return (
+    <>
+      <h3>Dónde falta pescado</h3>
+      <ul class="ocupacion faltantes">
+        {filas.slice(0, 5).map(([id, t]) => (
+          <li key={id}>
+            <button onClick={() => seleccionar({ tipo: 'nodo', id })}>
+              <span>{pide.get(id)?.nombre}</span>
+              <span class="num">Faltan {toneladas(t)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {filas.length > 5 && <p class="nota">Y otros {plural(filas.length - 5, 'mercado', 'mercados')} con menos.</p>}
+    </>
+  )
+}
+
+const VISIBLES = 8
 function Ocupacion({ c }: { c: Calculado }) {
   const { red, plan } = c
   const dias = red.parametros.dias
@@ -80,11 +107,12 @@ function Ocupacion({ c }: { c: Calculado }) {
     .sort((x, y) => y.recibe / y.a.capacidad - x.recibe / x.a.capacidad)
   const abiertos = filas.filter((f) => f.recibe > 0)
   const cerrados = filas.filter((f) => f.recibe === 0)
+  const [todos, setTodos] = useState(false)
   return (
     <>
-      <h3>{abiertos.length} de {filas.length} acopios abiertos</h3>
+      <h3>{abiertos.length} de {filas.length} acopios en uso</h3>
       <ul class="ocupacion">
-        {abiertos.map(({ a, recibe }) => {
+        {abiertos.slice(0, todos ? undefined : VISIBLES).map(({ a, recibe }) => {
           const uso = recibe / (a.capacidad * dias)
           return (
             <li key={a.id}>
@@ -97,7 +125,8 @@ function Ocupacion({ c }: { c: Calculado }) {
           )
         })}
       </ul>
-      {cerrados.length > 0 && <p class="nota">No conviene abrir {lista(cerrados.map((f) => corto(f.a.nombre)))}.</p>}
+      {abiertos.length > VISIBLES && <button class="enlace" onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver los ${abiertos.length} en uso`}</button>}
+      {cerrados.length > 0 && <p class="nota">Sin usar en este plan: {lista(cerrados.length > 5 ? [...cerrados.slice(0, 4).map((f) => corto(f.a.nombre)), `${cerrados.length - 4} más`] : cerrados.map((f) => corto(f.a.nombre)))}.</p>}
     </>
   )
 }

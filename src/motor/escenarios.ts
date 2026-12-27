@@ -1,4 +1,4 @@
-import { idRuta } from './red'
+import { idRuta, nodoDe } from './red'
 import type { AjusteRuta, Red } from './tipos'
 
 /** Cambios sobre la red de base. Los porcentajes van en puntos: 15 = +15 %. */
@@ -10,6 +10,8 @@ export interface Escenario {
   precio: number
   /** Cierra todas las rutas que pasan de un departamento a otro. */
   sinPasoEntreDepartamentos: boolean
+  /** Municipios por los que no se puede pasar (código DANE). */
+  pasosCerrados: string[]
   /** Rutas cerradas, como "E1>A2". */
   rutasCerradas: string[]
   /** Nodos que no operan. */
@@ -25,6 +27,7 @@ export const escenarioVacio = (): Escenario => ({
   demanda: 0,
   precio: 0,
   sinPasoEntreDepartamentos: false,
+  pasosCerrados: [],
   rutasCerradas: [],
   nodosFuera: [],
   calidad: {},
@@ -64,18 +67,25 @@ export function aplicarEscenario(red: Red, e: Escenario): Red {
   }
 
   const conKm = (v: typeof p.camion) => ({ ...v, costoKm: v.costoKm * factorKm })
-  return { ...red, nodos, ajustes, parametros: { ...p, camion: conKm(p.camion), furgon: conKm(p.furgon) } }
+  return {
+    ...red,
+    nodos,
+    ajustes,
+    ...(e.pasosCerrados.length ? { pasosCerrados: [...(red.pasosCerrados ?? []), ...e.pasosCerrados] } : {}),
+    parametros: { ...p, camion: conKm(p.camion), furgon: conKm(p.furgon) },
+  }
 }
 
 /** Resume en palabras lo que cambia, para títulos e informes. */
-export function describirEscenario(red: Red, e: Escenario): string[] {
-  const nombre = (id: string) => red.nodos.find((n) => n.id === id)?.nombre ?? id
+export function describirEscenario(red: Red, e: Escenario, municipio: (cod: string) => string = (c) => c): string[] {
+  const nombre = (id: string) => nodoDe(red, id)?.nombre ?? id
   const signo = (v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v)} %`
   const partes: string[] = []
   if (e.combustible) partes.push(`Combustible ${signo(e.combustible)}`)
   if (e.demanda) partes.push(`Pedidos ${signo(e.demanda)}`)
   if (e.precio) partes.push(`Precio de venta ${signo(e.precio)}`)
   if (e.sinPasoEntreDepartamentos) partes.push('Sin paso entre departamentos')
+  for (const c of e.pasosCerrados) partes.push(`Sin paso por ${municipio(c)}`)
   for (const id of e.nodosFuera) partes.push(`${nombre(id)} no opera`)
   for (const id of e.rutasCerradas) partes.push(`Cerrada ${id.split('>').map(nombre).join(' a ')}`)
   for (const [id, v] of Object.entries(e.calidad)) partes.push(`${nombre(id)} con calidad ${Math.round(v * 100)} %`)

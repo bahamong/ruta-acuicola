@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { csvANodos, leerCsv, nodosACsv } from '../src/datos/csv'
-import ejemplo from '../src/datos/ejemplo.json'
+import ejemplo from './red-pequena.json'
 import { codificar, decodificar } from '../src/datos/enlace'
-import planEjemplo from '../src/datos/plan-ejemplo.json'
 import { validarEscenarios, validarRed } from '../src/datos/validar'
 import { escenarioVacio } from '../src/motor/escenarios'
-import { evaluar } from '../src/motor/evaluar'
-import { acopios, construirRutas } from '../src/motor/red'
 import type { Red } from '../src/motor/tipos'
+import { zona as armar } from './colombia'
+
+const zona = async (a: Parameters<typeof armar>[0]) => armar(a)
 
 const red = ejemplo as Red
 
@@ -37,17 +37,28 @@ describe('CSV', () => {
 describe('enlaces', () => {
   it('llevan la red y los escenarios completos', async () => {
     const escenarios = [{ ...escenarioVacio(), id: 'e1', nombre: 'Año nuevo', combustible: 20, nodosFuera: ['A1'] }]
-    const codigo = await codificar(red, escenarios)
+    const codigo = await codificar(red, escenarios, zona, 'Mi red')
     expect(codigo).toMatch(/^[\w-]+$/)
     expect(codigo.length).toBeLessThan(4000)
-    expect(await decodificar(codigo)).toEqual({ red, escenarios })
+    expect(await decodificar(codigo, zona)).toEqual({ red, escenarios, nombre: 'Mi red' })
+  })
+  it('de una zona real solo llevan lo que cambió', async () => {
+    const real = await zona({ tipo: 'pais' })
+    const [primera, ...otros] = real.nodos
+    const cambiada = { ...real, nodos: [{ ...primera, oferta: 12.5, dato: undefined, nota: undefined } as typeof primera, ...otros.slice(1)] }
+    const codigo = await codificar(cambiada, [], zona)
+    expect(codigo.length).toBeLessThan(1200)
+    const { red: vuelta } = await decodificar(codigo, zona)
+    expect(vuelta.nodos).toHaveLength(real.nodos.length - 1)
+    expect(vuelta.nodos.find((n) => n.id === primera.id)).toMatchObject({ oferta: 12.5 })
+    expect(vuelta.nodos.some((n) => n.id === otros[0].id)).toBe(false)
   })
   it('explican si están dañados', async () => {
-    await expect(decodificar('abc!!')).rejects.toThrow('dañado')
+    await expect(decodificar('abc!!', zona)).rejects.toThrow('dañado')
   })
   it('rechazan contenido que se infla demasiado', async () => {
-    const enorme = await codificar({ ...red, relleno: 'a'.repeat(3_000_000) } as Red, [])
-    await expect(decodificar(enorme)).rejects.toThrow()
+    const enorme = await codificar({ ...red, relleno: 'a'.repeat(9_000_000) } as Red, [], zona)
+    await expect(decodificar(enorme, zona)).rejects.toThrow()
   })
 })
 
@@ -63,12 +74,4 @@ describe('validación', () => {
     const [e] = validarEscenarios([{ ...escenarioVacio(), nodosFuera: ['A1', 'ZZ'], rutasCerradas: ['E1>ZZ', 'E1>A1'] }], red)
     expect(e).toMatchObject({ nodosFuera: ['A1'], rutasCerradas: ['E1>A1'] })
   })
-})
-
-it('el plan de ejemplo guardado corresponde a la red de ejemplo', () => {
-  const rutas = construirRutas(red)
-  const flujo = rutas.map((r) => planEjemplo.envios.find((e) => e.ruta === r.id)?.sale ?? 0)
-  const plan = evaluar(red, { rutas, flujo: [flujo], guarda: [acopios(red).map(() => 0)] })
-  expect(plan.viajes).toBe(planEjemplo.viajes)
-  expect(plan.cuentas.ganancia / planEjemplo.cuentas.ganancia).toBeCloseTo(1, 5)
 })

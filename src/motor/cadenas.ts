@@ -1,4 +1,4 @@
-import { acopios, construirRutas, estaciones } from './red'
+import { acopios, construirRutas, costoTonelada, estaciones } from './red'
 import type { Red, Ruta } from './tipos'
 
 export interface Cadena {
@@ -22,14 +22,14 @@ export function cadenasHacia(red: Red, mercado: string): Cadena[] {
       const recogida = rutas.get(`${e.id}>${a.id}`)
       if (!recogida) continue
       const llegaDeUna = recogida.rendimiento * (1 - a.merma)
-      const enAcopio = (e.costo + recogida.costoViaje / recogida.carga) / llegaDeUna
+      const enAcopio = (e.costo + costoTonelada(recogida)) / llegaDeUna
       salida.push({
         estacion: e.id,
         acopio: a.id,
         recogida,
         entrega,
         km: recogida.km + entrega.km,
-        costo: (enAcopio + entrega.costoViaje / entrega.carga) / entrega.rendimiento,
+        costo: (enAcopio + costoTonelada(entrega)) / entrega.rendimiento,
       })
     }
   }

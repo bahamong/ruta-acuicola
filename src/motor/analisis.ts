@@ -1,5 +1,6 @@
 import { azar } from './genetico'
-import { acopios, estaciones, idRuta } from './red'
+import { PRECISION } from './precision'
+import { acopios, idRuta, nodoDe } from './red'
 import type { Nodo, Plan, Red } from './tipos'
 
 /** Una versión de la red para estimar su ganancia. */
@@ -11,19 +12,24 @@ export interface Variante {
 
 const conNodos = (red: Red, f: (n: Nodo) => Nodo): Red => ({ ...red, nodos: red.nodos.map(f) })
 
-/** Todo lo que el plan usa, quitado de uno en uno. */
-export function sinCadaPieza(red: Red, plan: Plan, nombre: (id: string) => string): Variante[] {
-  const rutas = [...new Set(plan.envios.map((e) => e.ruta))]
-  const usados = new Set(rutas.flatMap((r) => r.split('>')))
-  const lugares = [...estaciones(red), ...acopios(red)]
-    .filter((n) => usados.has(n.id))
-    .map((n) => ({ id: n.id, nombre: n.nombre, red: { ...red, nodos: red.nodos.filter((x) => x !== n) } }))
-  const vias = rutas.map((r) => {
-    const [de, a] = r.split('>')
-    const ajustes = [...red.ajustes.filter((x) => idRuta(x.de, x.a) !== r), { de, a, cerrada: true }]
-    return { id: r, nombre: `${nombre(de)} a ${nombre(a)}`, red: { ...red, ajustes } }
-  })
-  return [...lugares, ...vias]
+/** Las piezas que más producto mueven, quitadas de una en una. */
+export function sinCadaPieza(red: Red, plan: Plan, nombre: (id: string) => string, maximo = 30): Variante[] {
+  const mueve = new Map<string, number>()
+  for (const e of plan.envios) {
+    for (const id of [e.ruta, ...e.ruta.split('>')]) mueve.set(id, (mueve.get(id) ?? 0) + e.sale)
+  }
+  const mayores = (ids: string[], n: number) => ids.sort((a, b) => mueve.get(b)! - mueve.get(a)!).slice(0, n)
+  const ids = [...mueve.keys()]
+  const lugares = mayores(ids.filter((id) => nodoDe(red, id) && nodoDe(red, id)!.tipo !== 'mercado'), Math.ceil(maximo * 0.7))
+  const vias = mayores(ids.filter((id) => id.includes('>')), maximo - lugares.length)
+  return [
+    ...lugares.map((id) => ({ id, nombre: nodoDe(red, id)!.nombre, red: { ...red, nodos: red.nodos.filter((x) => x.id !== id) } })),
+    ...vias.map((r) => {
+      const [de, a] = r.split('>')
+      const ajustes = [...red.ajustes.filter((x) => idRuta(x.de, x.a) !== r), { de, a, cerrada: true }]
+      return { id: r, nombre: `${nombre(de)} a ${nombre(a)}`, red: { ...red, ajustes } }
+    }),
+  ]
 }
 
 /** Cada dato clave un 10 % más bajo y un 10 % más alto. */
@@ -70,4 +76,10 @@ export function percentil(ordenados: number[], p: number) {
   const i = (ordenados.length - 1) * p
   const [a, b] = [ordenados[Math.floor(i)], ordenados[Math.ceil(i)]]
   return a + (b - a) * (i - Math.floor(i))
+}
+
+/** Diferencia de ganancia entre dos planes. `igual` avisa de que es menor que la precisión del cálculo. */
+export function compararPlanes(a: Plan, b: Plan) {
+  const d = b.cuentas.ganancia - a.cuentas.ganancia
+  return { d, igual: Math.abs(d) < Math.max(PRECISION * Math.abs(a.cuentas.ganancia), a.margen, b.margen) }
 }

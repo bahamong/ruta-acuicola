@@ -1,5 +1,6 @@
 import type { Decision } from './modelo'
-import { acopios, estaciones, mercados, ritmoDemanda } from './red'
+import { acopios, estaciones, mercados, ritmoDemanda, rutaEntre } from './red'
+import { prepararDesde } from './vias'
 import type { Envio, Plan, Red, UsoAcopio } from './tipos'
 
 const MINIMO = 1e-4
@@ -8,7 +9,7 @@ const MINIMO = 1e-4
  * Convierte una decisión en un plan con sus cuentas. Es la única función que
  * calcula dinero: el método exacto y el genético se miden con la misma vara.
  */
-export function evaluar(red: Red, d: Decision): Omit<Plan, 'cota' | 'segundos'> {
+export function evaluar(red: Red, d: Decision): Omit<Plan, 'cota' | 'margen' | 'segundos'> {
   const p = red.parametros
   const costoDe = new Map(estaciones(red).map((e) => [e.id, e.costo]))
   const A = acopios(red)
@@ -32,9 +33,9 @@ export function evaluar(red: Red, d: Decision): Omit<Plan, 'cota' | 'segundos'> 
     d.rutas.forEach((r, i) => {
       const x = d.flujo[t][i]
       if (x < MINIMO) return
-      const n = Math.ceil(x / r.carga - 1e-6)
+      const n = p.flete === 'viajes' ? Math.ceil(x / r.carga - 1e-6) : x / r.carga
       const llega = x * r.rendimiento
-      const costo = n * r.costoViaje
+      const costo = n * r.costoViaje + x * r.recargo
       envios.push({ ruta: r.id, dia: t, sale: x, llega, viajes: n, costo })
       cuentas.transporte += costo
       viajes += n
@@ -80,4 +81,12 @@ export function evaluar(red: Red, d: Decision): Omit<Plan, 'cota' | 'segundos'> 
     cuentas.ventas - cuentas.compra - cuentas.transporte - cuentas.operacion - cuentas.almacen - cuentas.multas
 
   return { envios, acopios: usos, faltante, cuentas, comprado, entregado, pedido, km, viajes, co2 }
+}
+
+/** Vuelve a armar un plan de un día guardado como lista de envíos. */
+export function rehacerPlan(red: Red, c: { envios: [number, number, number][]; cota: number; margen: number; segundos: number }): Plan {
+  prepararDesde(acopios(red))
+  const rutas = c.envios.map(([d, a]) => rutaEntre(red, red.nodos[d].id, red.nodos[a].id)!)
+  const guarda = [acopios(red).map(() => 0)]
+  return { ...evaluar(red, { rutas, flujo: [c.envios.map((e) => e[2])], guarda }), cota: c.cota, margen: c.margen, segundos: c.segundos }
 }

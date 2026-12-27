@@ -2,9 +2,12 @@ import { lazy, Suspense } from 'preact/compat'
 import { useEffect, useState } from 'preact/hooks'
 import { codificar, decodificar } from './datos/enlace'
 import {
-  avisar, calcular, cambiar, cambiarTema, cargarRed, deshacer, obtener, rehacer, usar, vistaDeDireccion, type Vista,
+  agregarRed, avisar, calcular, cambiar, cambiarTema, deshacer, obtener, redReal, rehacer, usar, vistaDeDireccion, type Vista,
 } from './estado/almacen'
 import { Icono, Logo, type NombreIcono } from './ui/Icono'
+import { Buscador } from './ui/Buscador'
+import { Recorrido } from './ui/Recorrido'
+import { Zonas } from './ui/Zonas'
 import { Plan } from './vistas/Plan'
 
 const VISTAS = {
@@ -26,6 +29,7 @@ export function App() {
   const vista = usar((e) => e.vista)
   const tema = usar((e) => e.tema)
   const error = usar((e) => e.error)
+  const panel = usar((e) => e.panel)
   const Otra = vista === 'plan' ? null : VISTAS[vista]
 
   useEffect(() => {
@@ -36,7 +40,13 @@ export function App() {
     calcular()
     const teclas = (e: KeyboardEvent) => {
       const enCampo = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox' && e.target.type !== 'range'
-      if (enCampo || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+      if (!(e.ctrlKey || e.metaKey)) return
+      const tecla = e.key.toLowerCase()
+      if (tecla === 'k') {
+        e.preventDefault()
+        return cambiar({ panel: obtener().panel === 'buscador' ? null : 'buscador' })
+      }
+      if (enCampo || tecla !== 'z') return
       e.preventDefault()
       if (e.shiftKey) rehacer()
       else deshacer()
@@ -63,6 +73,9 @@ export function App() {
       </main>
       <Aviso />
       <RedCompartida />
+      <Recorrido />
+      {panel === 'zonas' && <Zonas />}
+      {panel === 'buscador' && <Buscador />}
     </>
   )
 }
@@ -70,12 +83,14 @@ export function App() {
 function Cabecera({ vista }: { vista: Vista }) {
   const tema = usar((e) => e.tema)
   const calculando = usar((e) => e.calculando)
+  const nombre = usar((e) => e.nombre)
   const atras = usar((e) => e.deshacer.length)
   const adelante = usar((e) => e.rehacer.length)
 
   const compartir = async () => {
-    const { red, escenarios } = obtener()
-    const url = `${location.origin}${location.pathname}#/red/${await codificar(red, escenarios)}`
+    const { red, escenarios, nombre } = obtener()
+    const url = `${location.origin}${location.pathname}#/red/${await codificar(red, escenarios, redReal, nombre)}`
+    if (url.length > 60_000) return avisar('Esta red es demasiado grande para un enlace. Comparte la copia completa que se descarga en Datos.')
     try {
       await navigator.clipboard.writeText(url)
       avisar('Enlace copiado. Lleva tu red y tus escenarios.')
@@ -85,7 +100,10 @@ function Cabecera({ vista }: { vista: Vista }) {
   }
   return (
     <header class="cabecera">
-      <a class="marca-sitio" href="#/plan"><Logo /> <span>Ruta Acuícola</span></a>
+      <a class="marca-sitio" href="#/plan" aria-label="Ruta Acuícola"><Logo /> <span>Ruta Acuícola</span></a>
+      <button class="zona-boton" aria-haspopup="dialog" onClick={() => cambiar({ panel: 'zonas' })}>
+        <span class="solo-lector">Zona abierta: </span><b>{nombre}</b><Icono n="abajo" t={18} />
+      </button>
       <nav aria-label="Principal">
         {MENU.map((m) => (
           <a key={m.v} href={`#/${m.v}`} aria-current={vista === m.v ? 'page' : undefined}><Icono n={m.icono} /><span>{m.texto}</span></a>
@@ -93,6 +111,7 @@ function Cabecera({ vista }: { vista: Vista }) {
       </nav>
       <div class="herramientas">
         <span class="estado" role="status">{calculando ? 'Calculando…' : ''}</span>
+        <button class="solo-icono" aria-label="Buscar" title="Buscar (Ctrl+K)" onClick={() => cambiar({ panel: 'buscador' })}><Icono n="buscar" /></button>
         <button class="solo-icono" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!atras} onClick={deshacer}><Icono n="deshacer" /></button>
         <button class="solo-icono" aria-label="Rehacer" title="Rehacer (Ctrl+Mayús+Z)" disabled={!adelante} onClick={rehacer}><Icono n="rehacer" /></button>
         <button class="solo-icono" aria-label="Copiar enlace para compartir" title="Copiar enlace para compartir" onClick={compartir}><Icono n="compartir" /></button>
@@ -133,7 +152,7 @@ function RedCompartida() {
     const mirar = async () => {
       if (!location.hash.startsWith('#/red/')) return
       try {
-        setD(await decodificar(location.hash.slice(6)))
+        setD(await decodificar(location.hash.slice(6), redReal))
       } catch (e) {
         avisar((e as Error).message)
       }
@@ -147,10 +166,10 @@ function RedCompartida() {
   return (
     <dialog class="dialogo" ref={(x) => { if (x && !x.open) x.showModal() }} onClose={() => setD(null)} aria-labelledby="dlg">
       <h2 id="dlg">Te compartieron una red</h2>
-      <p>Tiene {d.red.nodos.length} lugares y {d.escenarios.length} escenarios. Si la abres, reemplaza la que tienes en este navegador. Podrás deshacer el cambio de la red, pero no el de los escenarios.</p>
+      <p>Se llama {d.nombre}, con {d.red.nodos.length} lugares y {d.escenarios.length} escenarios. Se guarda como una red aparte: la que tienes abierta no cambia.</p>
       <div class="acciones">
-        <button class="boton principal" onClick={() => { cargarRed(d.red, d.escenarios, 'Abriste la red compartida.'); setD(null) }}>Abrir la red</button>
-        <button class="boton" onClick={() => setD(null)}>Conservar la mía</button>
+        <button class="boton principal" onClick={() => { setD(null); void agregarRed(d.nombre, d.red, d.escenarios, 'Abriste la red compartida.') }}>Abrir la red</button>
+        <button class="boton" onClick={() => setD(null)}>Ahora no</button>
       </div>
     </dialog>
   )

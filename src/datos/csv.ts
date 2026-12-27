@@ -3,9 +3,9 @@ import { validarNodo } from './validar'
 
 const COLUMNAS = [
   'id', 'tipo', 'nombre', 'municipio', 'departamento', 'lat', 'lng', 'oferta', 'costo', 'capacidad',
-  'merma', 'calidad', 'costoFijo', 'demanda', 'precio', 'calidadMinima',
+  'merma', 'calidad', 'costoFijo', 'demanda', 'precio', 'calidadMinima', 'cod', 'recargo', 'dato', 'nota',
 ] as const
-const TEXTO = new Set(['id', 'tipo', 'nombre', 'municipio', 'departamento'])
+const TEXTO = new Set(['id', 'tipo', 'nombre', 'municipio', 'departamento', 'cod', 'dato', 'nota'])
 
 const celda = (v: unknown) => {
   let s = v === undefined || v === null ? '' : String(v)
@@ -24,7 +24,7 @@ export function planACsv(red: Red, plan: Plan) {
     ['dia', 'desde', 'hacia', 'viajes', 'toneladas_salen', 'toneladas_llegan', 'costo_cop'],
     ...plan.envios.map((e) => {
       const [de, a] = e.ruta.split('>')
-      return [e.dia + 1, nombre.get(de), nombre.get(a), e.viajes, +e.sale.toFixed(2), +e.llega.toFixed(2), Math.round(e.costo)]
+      return [e.dia + 1, nombre.get(de), nombre.get(a), +e.viajes.toFixed(2), +e.sale.toFixed(3), +e.llega.toFixed(3), Math.round(e.costo)]
     }),
   ])
 }

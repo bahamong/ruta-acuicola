@@ -1,10 +1,12 @@
+import { catalogo } from './nacional'
+import type { Ambito } from '../motor/catalogo'
 import type { Escenario } from '../motor/escenarios'
-import type { AjusteRuta, Nodo, Parametros, Red, Vehiculo } from '../motor/tipos'
+import type { AjusteRuta, Lugar, Nodo, Parametros, Red, Vehiculo } from '../motor/tipos'
 
 // Todo lo que entra de fuera (archivo, enlace o almacenamiento) pasa por aquí.
 
 type Obj = Record<string, unknown>
-const MAX_NODOS = 200
+const MAX_NODOS = 5000
 
 const esObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -23,6 +25,20 @@ function texto(o: Obj, k: string, donde: string, obligatorio = false): string {
   return v.trim().slice(0, 80)
 }
 
+const COD_MUNICIPIO = /^\d{5}$/
+
+export function validarAmbito(v: unknown): Ambito | null {
+  if (!esObj(v)) return null
+  if (v.tipo === 'pais') return { tipo: 'pais' }
+  if (v.tipo === 'municipio' && catalogo().mun.codigo.includes(v.codigo as string)) return { tipo: 'municipio', codigo: v.codigo as string }
+  if (v.tipo === 'departamentos' && Array.isArray(v.codigos)) {
+    const codigos = v.codigos.filter((c): c is string => catalogo().departamentos.some((d) => d[0] === c))
+    if (codigos.length) return { tipo: 'departamentos', codigos }
+  }
+  return null
+}
+const codigos = (v: unknown) => (Array.isArray(v) ? v.filter((c): c is string => typeof c === 'string' && COD_MUNICIPIO.test(c)).slice(0, 20) : [])
+
 export function validarNodo(v: unknown): Nodo {
   if (!esObj(v)) throw new Error('Hay un lugar que no se puede leer.')
   const id = v.id
@@ -37,7 +53,13 @@ export function validarNodo(v: unknown): Nodo {
     departamento: texto(v, 'departamento', d),
     lat: numero(v, 'lat', d, -85, 85),
     lng: numero(v, 'lng', d, -180, 180),
-  }
+    ...(typeof v.cod === 'string' && COD_MUNICIPIO.test(v.cod) ? { cod: v.cod } : {}),
+    ...(v.acceso === 'rio' || v.acceso === 'mar' || v.acceso === 'aire' ? { acceso: v.acceso } : {}),
+    ...(v.recargo !== undefined ? { recargo: numero(v, 'recargo', d) } : {}),
+    ...(v.dato === 'oficial' || v.dato === 'estimado' ? { dato: v.dato } : {}),
+    ...(typeof v.nota === 'string' && v.nota ? { nota: v.nota.slice(0, 300) } : {}),
+    ...(v.externo === true ? { externo: true as const } : {}),
+  } satisfies Omit<Lugar, 'tipo'>
   switch (v.tipo) {
     case 'estacion':
       return { ...lugar, tipo: 'estacion', oferta: numero(v, 'oferta', d), costo: numero(v, 'costo', d) }
@@ -73,7 +95,7 @@ function validarVehiculo(v: unknown, d: string): Vehiculo {
   }
 }
 
-function validarParametros(v: unknown): Parametros {
+export function validarParametros(v: unknown): Parametros {
   if (!esObj(v)) throw new Error('Faltan los parámetros.')
   const d = 'Parámetros'
   const ritmo = (k: string) => {
@@ -83,6 +105,9 @@ function validarParametros(v: unknown): Parametros {
   }
   const dias = numero(v, 'dias', d, 1, 7)
   return {
+    // Las redes de la primera versión pagaban viajes completos.
+    flete: v.flete === 'compartido' ? 'compartido' : 'viajes',
+    precioCo2: v.precioCo2 === undefined ? 0 : numero(v, 'precioCo2', d, 0, 1e6),
     camion: validarVehiculo(v.camion, 'camión'),
     furgon: validarVehiculo(v.furgon, 'furgón'),
     parteCombustible: numero(v, 'parteCombustible', d, 0, 1),
@@ -130,6 +155,10 @@ export function validarRed(v: unknown): Red {
     return salida
   })
   const red: Red = { nodos, ajustes, parametros: validarParametros(v.parametros) }
+  const ambito = validarAmbito(v.ambito)
+  if (ambito) red.ambito = ambito
+  const pasos = codigos(v.pasosCerrados)
+  if (pasos.length) red.pasosCerrados = pasos
   if (esObj(v.kmCarretera)) {
     red.kmCarretera = {}
     for (const [k, km] of Object.entries(v.kmCarretera)) {
@@ -159,6 +188,7 @@ export function validarEscenarios(v: unknown, red: Red): Escenario[] {
       demanda: numero(e, 'demanda', d, -90, 500),
       precio: numero(e, 'precio', d, -90, 500),
       sinPasoEntreDepartamentos: e.sinPasoEntreDepartamentos === true,
+      pasosCerrados: codigos(e.pasosCerrados),
       rutasCerradas: lista('rutasCerradas', (s) => s.split('>').length === 2 && s.split('>').every((x) => ids.has(x))),
       nodosFuera: lista('nodosFuera', (s) => ids.has(s)),
       calidad,

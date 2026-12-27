@@ -1,10 +1,13 @@
 import type { ResultadoGenetico } from '../motor/genetico'
+import type { Inversion } from '../motor/inversion'
+import type { Estimacion } from '../motor/resolver'
 import type { Plan, Red } from '../motor/tipos'
 
 export type Mensaje =
-  | { tipo: 'plan'; red: Red }
+  | { tipo: 'plan'; red: Red; guia?: Plan }
   | { tipo: 'estimar'; redes: Red[] }
   | { tipo: 'capacidad'; red: Red }
+  | { tipo: 'inversiones'; red: Red; toneladas: number }
   | { tipo: 'genetico'; red: Red }
 export type Respuesta = { ok: true; datos: unknown } | { ok: false; error: string }
 
@@ -97,17 +100,20 @@ export function cancelar(grupo: string) {
   repartir()
 }
 
-export const pedirPlan = (red: Red, grupo: string) => pedir<Plan>({ tipo: 'plan', red }, grupo)
+/** `guia` es el plan de una red parecida: hace que la diferencia entre los dos venga solo de la red. */
+export const pedirPlan = (red: Red, grupo: string, guia?: Plan) => pedir<Plan>({ tipo: 'plan', red, guia }, grupo)
 export const pedirCapacidad = (red: Red, grupo: string) =>
   pedir<{ veces: number; limite: 'cosecha' | 'acopios' | 'rutas' }>({ tipo: 'capacidad', red }, grupo)
+export const pedirInversiones = (red: Red, toneladas: number, grupo: string) =>
+  pedir<Inversion[]>({ tipo: 'inversiones', red, toneladas }, grupo)
 export const pedirGenetico = (red: Red, grupo: string) => pedir<ResultadoGenetico>({ tipo: 'genetico', red }, grupo)
 
-/** Ganancia estimada de muchas redes, repartidas entre los obreros. */
-export async function estimar(redes: Red[], grupo: string): Promise<number[]> {
-  const bloque = Math.max(4, Math.ceil(redes.length / (MAXIMO * 3)))
-  const partes: Promise<number[]>[] = []
+/** Ganancia y emisiones estimadas de muchas redes, repartidas entre los obreros. */
+export async function estimar(redes: Red[], grupo: string): Promise<Estimacion[]> {
+  const bloque = Math.max(3, Math.ceil(redes.length / (MAXIMO * 3)))
+  const partes: Promise<Estimacion[]>[] = []
   for (let i = 0; i < redes.length; i += bloque) {
-    partes.push(pedir<number[]>({ tipo: 'estimar', redes: redes.slice(i, i + bloque) }, grupo))
+    partes.push(pedir<Estimacion[]>({ tipo: 'estimar', redes: redes.slice(i, i + bloque) }, grupo))
   }
   return (await Promise.all(partes)).flat()
 }

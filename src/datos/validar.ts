@@ -159,11 +159,13 @@ export function validarRed(v: unknown): Red {
   if (ambito) red.ambito = ambito
   const pasos = codigos(v.pasosCerrados)
   if (pasos.length) red.pasosCerrados = pasos
-  if (esObj(v.kmCarretera)) {
-    red.kmCarretera = {}
-    for (const [k, km] of Object.entries(v.kmCarretera)) {
-      if (k.split('>').every((id) => ids.has(id)) && typeof km === 'number' && km >= 0) red.kmCarretera[k] = km
-    }
+  for (const c of ['kmCarretera', 'kmCalles'] as const) {
+    const km = v[c]
+    if (!esObj(km)) continue
+    const buenos = Object.entries(km).filter(
+      (e): e is [string, number] => e[0].split('>').every((id) => ids.has(id)) && Number.isFinite(e[1]) && (c === 'kmCalles' || (e[1] as number) >= 0),
+    )
+    red[c] = Object.fromEntries(buenos)
   }
   return red
 }

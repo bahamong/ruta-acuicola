@@ -155,6 +155,12 @@ export function kmEnLineaRecta(a: Pick<Lugar, 'lat' | 'lng'>, b: Pick<Lugar, 'la
   return 2 * RADIO_TIERRA_KM * Math.asin(Math.sqrt(h))
 }
 
+/** Dónde queda la cabecera de un municipio. */
+export function cabeceraDe(cod?: string) {
+  const i = cod === undefined ? undefined : indice.get(cod)
+  return i === undefined ? undefined : { lat: cab!.lat[i], lng: cab!.lng[i] }
+}
+
 /** Tramo entre un lugar y la cabecera de su municipio. */
 function kmLocal(x: Lugar, i: number, factor: number) {
   const km = kmEnLineaRecta(x, { lat: cab!.lat[i], lng: cab!.lng[i] })
@@ -166,16 +172,19 @@ function desdeUnExtremo(o: number, d: number, cierres?: string[]) {
   return arboles.has(o) || !arboles.has(d) ? arbolDesde(o, cierres).km[d] : arbolDesde(d, cierres).km[o]
 }
 
-/** km por la red vial real (infinito si no hay paso), o `undefined` si algún lugar no tiene municipio conocido. */
-export function kmPorVias(a: Lugar, b: Lugar, factor: number, cierres?: string[]): number | undefined {
+/**
+ * km por la red vial real (infinito si no hay paso), o `undefined` si algún lugar no tiene municipio conocido.
+ * `calles` es lo medido por las calles reales de los dos municipios; si falta, se estima en línea recta por `factor`.
+ */
+export function kmPorVias(a: Lugar, b: Lugar, factor: number, cierres?: string[], calles?: number): number | undefined {
   const i = a.cod === undefined ? undefined : indice.get(a.cod)
   const j = b.cod === undefined ? undefined : indice.get(b.cod)
   if (i === undefined || j === undefined) return undefined
-  if (i === j) return kmEnLineaRecta(a, b) * factor
+  if (i === j) return calles ?? kmEnLineaRecta(a, b) * factor
   // La distancia es igual de ida que de vuelta: sirve el árbol de cualquiera de los dos.
   const [o, d] = i < j ? [i, j] : [j, i]
-  const km = desdeUnExtremo(o, d, cierres) + kmLocal(a, i, factor) + kmLocal(b, j, factor)
-  return km
+  const km = desdeUnExtremo(o, d, cierres)
+  return km + (calles ?? kmLocal(a, i, factor) + kmLocal(b, j, factor))
 }
 
 /** Vías que recorre un viaje, en orden y con su sentido (negativo: de `a` hacia `de`). */

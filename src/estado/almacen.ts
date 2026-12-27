@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Cancelado, cancelar, pedirPlan } from '../calculo/cliente'
-import { cargarDetalle, cargarPais, cargarPlanPais, catalogo } from '../datos/nacional'
+import { medirCalles } from '../calles/recorrido'
+import { cargarDetalle, cargarFormas, cargarPais, cargarPlanPais, catalogo } from '../datos/nacional'
 import { validarAmbito, validarEscenarios, validarRed } from '../datos/validar'
 import { construirRed, indiceDe, municipioCercano, nombreDepto, type Ambito } from '../motor/catalogo'
 import { aplicarEscenario, escenarioVacio, type Escenario } from '../motor/escenarios'
@@ -53,6 +54,7 @@ export interface Estado {
 
 const CLAVE_VIEJA = 'ruta-acuicola-1'
 const CLAVE_ABIERTA = 'ruta-acuicola-abierta'
+const CLAVE_PENDIENTE = 'ruta-acuicola-pendiente'
 const CLAVE_TEMA = 'ruta-acuicola-tema'
 const CLAVE_RECORRIDO = 'ruta-acuicola-recorrido'
 const MAX_HISTORIAL = 40
@@ -291,14 +293,28 @@ export async function iniciar() {
   const redes = await listarRedes().catch(() => [])
   const id = recordar.leer(CLAVE_ABIERTA)
   const vieja = redDeVersionAnterior()
-  const previa = id ? await guardadaCon(id) : null
+  const pendiente = rescatarPendiente(redes)
+  const previa = pendiente?.id === id ? pendiente : id ? await guardadaCon(id) : null
   const ambito = id ? ambitoDeId(id) : null
   if (vieja) poner(vieja, true)
   else if (previa) poner(previa, true)
   else poner(await zonaIntacta(ambito ?? { tipo: 'pais' }), false)
   if (vieja) await guardarYa().then(() => localStorage.removeItem(CLAVE_VIEJA))
+  else if (previa && previa === pendiente) await guardarYa()
   const nuevo = !recordar.leer(CLAVE_RECORRIDO) && !vieja && !redes.length
   cambiar({ redes: await listarRedes().catch(() => []), recorrido: nuevo && estado.vista === 'plan' && !location.hash.startsWith('#/red/') ? 0 : null })
+}
+/** Lo último editado antes de cerrar, si el navegador cortó el guardado a la mitad. */
+function rescatarPendiente(redes: Ficha[]): Guardada | null {
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE_PENDIENTE) ?? 'null') as (Guardada & { fecha: number }) | null
+    localStorage.removeItem(CLAVE_PENDIENTE)
+    if (!g || redes.some((r) => r.id === g.id && r.fecha >= g.fecha)) return null
+    const red = validarRed(g.red)
+    return { id: String(g.id), nombre: String(g.nombre), red, escenarios: validarEscenarios(g.escenarios, red), plan: null }
+  } catch {
+    return null
+  }
 }
 function redDeVersionAnterior(): Guardada | null {
   try {
@@ -322,6 +338,8 @@ export function terminarRecorrido() {
 
 // ── Guardado ────────────────────────────────────────────────────────────────
 let guardado: ReturnType<typeof setTimeout> | undefined
+/** Guardados que van en camino. */
+let enCamino = 0
 function marcar() {
   if (!estado.cambiada) cambiar({ cambiada: true })
   clearTimeout(guardado)
@@ -332,14 +350,23 @@ async function guardarYa() {
   guardado = undefined
   const { id, nombre, red, base, escenarios, cambiada } = estado
   if (!cambiada) return
+  enCamino++
   try {
     await guardarRed({ id, nombre, red, escenarios, plan: base?.red === red ? base.plan : null })
     cambiar({ redes: await listarRedes() })
   } catch {
     avisar('El navegador no permite guardar. Descarga una copia para no perder tu red.')
+  } finally {
+    enCamino--
   }
 }
-addEventListener('pagehide', () => void (guardado && guardarYa()))
+addEventListener('pagehide', () => {
+  if (!guardado && !enCamino) return
+  // Al cerrarse la página el navegador puede cortar lo que va a IndexedDB; esto se escribe de una vez.
+  const { id, nombre, red, escenarios, cambiada } = estado
+  if (cambiada) recordar.poner(CLAVE_PENDIENTE, JSON.stringify({ id, nombre, red, escenarios, fecha: Date.now() }))
+  void guardarYa()
+})
 addEventListener('visibilitychange', () => void (document.hidden && guardado && guardarYa()))
 
 // ── Cálculo ─────────────────────────────────────────────────────────────────
@@ -351,16 +378,34 @@ function cancelarTodo() {
   cancelar('escenario')
 }
 
+const MAX_MEDIR_MS = 12_000
+/** Mide las distancias por las calles reales. Sin conexión, o si tarda demasiado, quedan las estimadas. */
+async function conCalles(red: Red): Promise<Red> {
+  try {
+    return await Promise.race([
+      cargarFormas().then(() => medirCalles(red)),
+      new Promise<Red>((_, falla) => setTimeout(() => falla(new Error('Tardó demasiado')), MAX_MEDIR_MS)),
+    ])
+  } catch {
+    return red
+  }
+}
+
 /** Calcula el plan de la red actual y del escenario visible, si hace falta. */
 export function calcular(retraso = 0) {
   clearTimeout(espera)
   espera = setTimeout(async () => {
     cancelar('base')
     cancelar('escenario')
-    const { red, vista, activo } = estado
+    const { vista, activo } = estado
+    let { red } = estado
     try {
       if (estado.base?.red !== red) {
         cambiar({ calculando: true, error: null })
+        const medida = await conCalles(red)
+        // Si la red cambió mientras se medía, ya hay otro cálculo en camino.
+        if (estado.red !== red) return
+        if (medida !== red) cambiar({ red: (red = medida) })
         const plan = await pedirPlan(red, 'base')
         cambiar({ base: { red, plan } })
         // El plan se guarda con la red, para no repetir el cálculo al volver.
@@ -435,15 +480,12 @@ export function editarNodo(id: string, parte: Partial<Nodo>) {
     }
     return r
   }
-  const kmCarretera =
-    movido && red.kmCarretera
-      ? Object.fromEntries(Object.entries(red.kmCarretera).filter(([k]) => !k.split('>').includes(id)))
-      : red.kmCarretera
-  cambiarRed({
-    ...red,
-    nodos: red.nodos.map((n) => (n.id === id ? cambio(n) : n)),
-    ...(kmCarretera ? { kmCarretera } : {}),
-  })
+  // Lo medido hasta un lugar deja de valer cuando se mueve.
+  const sinEl = (km?: Record<string, number>) => km && Object.fromEntries(Object.entries(km).filter(([k]) => !k.split('>').includes(id)))
+  const nueva = { ...red, nodos: red.nodos.map((n) => (n.id === id ? cambio(n) : n)) }
+  if (movido && red.kmCarretera) nueva.kmCarretera = sinEl(red.kmCarretera)
+  if (movido && red.kmCalles) nueva.kmCalles = sinEl(red.kmCalles)
+  cambiarRed(nueva)
 }
 
 export function borrarNodo(id: string) {

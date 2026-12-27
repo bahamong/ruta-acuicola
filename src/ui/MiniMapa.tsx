@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks'
 import { usar, type Calculado } from '../estado/almacen'
 import type { Nodo } from '../motor/tipos'
-import { dibujarFlujos, dibujarFondo, encuadre, leerColores, mundo, sumarTramos, trazosDe } from './trazado'
+import { trazarTiras } from '../calles/recorrido'
+import { detallar, dibujarFlujos, dibujarFondo, encuadre, leerColores, mundo, nivelDe, sumarTramos, tirasDe, trazosDe } from './trazado'
 
 /** Los flujos de un plan en pequeño, para comparar varios de un vistazo. */
 export function MiniMapa({ c, zona, titulo }: { c: Calculado; zona: Nodo[]; titulo: string }) {
@@ -10,6 +11,7 @@ export function MiniMapa({ c, zona, titulo }: { c: Calculado; zona: Nodo[]; titu
   const dia = usar((e) => e.dia)
   useEffect(() => {
     const lienzo = ref.current!
+    let vivo = true
     const pintar = () => {
       const [w, h] = [lienzo.clientWidth, lienzo.clientHeight]
       if (!w) return
@@ -25,14 +27,25 @@ export function MiniMapa({ c, zona, titulo }: { c: Calculado; zona: Nodo[]; titu
       const v = { k, ox: w / 2 - ((x0 + x1) / 2) * k, oy: h / 2 - ((y0 + y1) / 2) * k, w, h }
       const col = leerColores()
       const trazos = trazosDe(c.red, c.plan, dia)
-      const tramos = sumarTramos(trazos)
-      const mayor = Math.max(0.001, ...trazos.map((r) => r.t), ...[...tramos.values()].map((t) => Math.max(t.recogida, t.entrega)))
       dibujarFondo(g, v, col, true)
-      dibujarFlujos(g, v, col, tramos.values(), trazos.filter((r) => !r.vias.length), { mayor, grueso: 4 })
+      const nivel = nivelDe(Math.log2(k))
+      if (nivel) {
+        const d = detallar(trazos, nivel)
+        dibujarFlujos(g, v, col, d.caudales, d.saltos, { mayor: d.mayor, grueso: 4 })
+        // Por dentro de un municipio, las rutas aparecen cuando se conocen sus calles.
+        if (c.red.ambito?.tipo === 'municipio') trazarTiras(trazos.flatMap(tirasDe)).then((nuevas) => nuevas && vivo && pintar())
+        return
+      }
+      const caudales = [...sumarTramos(trazos).values()]
+      const mayor = caudales.reduce((m, t) => Math.max(m, t.recogida, t.entrega), 0.001)
+      dibujarFlujos(g, v, col, caudales, [], { mayor, grueso: 4 })
     }
     const mide = new ResizeObserver(pintar)
     mide.observe(lienzo)
-    return () => mide.disconnect()
+    return () => {
+      vivo = false
+      mide.disconnect()
+    }
   }, [c, zona, tema, dia])
   return <canvas ref={ref} class="mini-mapa" role="img" aria-label={`Mapa de flujos: ${titulo}`} />
 }

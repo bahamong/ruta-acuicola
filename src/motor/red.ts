@@ -29,7 +29,7 @@ export function kmAutomatico(red: Red, de: Lugar, a: Lugar) {
   const medido = red.kmCarretera?.[idRuta(de.id, a.id)]
   if (medido !== undefined) return medido
   // Mínimo 1 km: dos lugares del mismo municipio pueden casi coincidir.
-  const km = kmPorVias(de, a, red.parametros.factorVial, red.pasosCerrados) ?? kmEnLineaRecta(de, a) * red.parametros.factorVial
+  const km = kmPorVias(de, a, red.parametros.factorVial, red.pasosCerrados, red.kmCalles?.[idRuta(de.id, a.id)]) ?? kmEnLineaRecta(de, a) * red.parametros.factorVial
   return Math.max(1, Math.round(km * 10) / 10)
 }
 

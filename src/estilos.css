@@ -22,6 +22,7 @@
   --agua: #9cc3cf;
   --limite: #8fa599;
   --via: #b3c4b6;
+  --gps: #0f7bdc;
   --foco: #1f6fb2;
   --sombra: 0 2px 10px rgb(16 38 31 / 0.16);
   --letra: 'Overpass Variable', 'Overpass', system-ui, sans-serif;
@@ -46,6 +47,7 @@
   --agua: #2b5563;
   --limite: #55776b;
   --via: #34574c;
+  --gps: #4aa8ff;
   --foco: #7fbcef;
   --sombra: 0 2px 12px rgb(0 0 0 / 0.45);
   color-scheme: dark;
@@ -239,12 +241,22 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .mapa-lienzo.leaflet-container { background: var(--fondo); font: inherit; outline-offset: -3px; }
 .colocando .mapa-lienzo { cursor: crosshair !important; }
 .lienzo { position: absolute; pointer-events: none; transform-origin: 0 0; }
-:root[data-tema='oscuro'] .calles { filter: invert(1) hue-rotate(180deg) brightness(0.85) saturate(0.6); }
+/* Lo único que hace falta de la hoja de estilos de MapLibre. */
+.leaflet-gl-layer { position: absolute; overflow: hidden; pointer-events: none; }
+.leaflet-gl-layer canvas { position: absolute; left: 0; top: 0; }
+.aqui { background: var(--gps); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgb(0 0 0 / 0.45); }
+.aqui::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: var(--gps); z-index: -1; animation: latir 2.2s ease-out infinite; }
+.aqui-halo { fill: var(--gps); fill-opacity: 0.13; stroke: var(--gps); stroke-opacity: 0.5; stroke-width: 1.5; }
+@keyframes latir { from { transform: scale(1); opacity: 0.55; } to { transform: scale(2.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .aqui::after { animation: none; opacity: 0; } }
 .mapa .leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--superficie) 82%, transparent); color: var(--tinta-2); font-size: 11px; }
 .mapa .leaflet-container .leaflet-control-attribution a { color: inherit; }
 .mapa-botones { position: absolute; z-index: 900; right: 14px; top: 14px; display: flex; flex-direction: column; background: var(--superficie); border-radius: 9px; box-shadow: var(--sombra); }
 .mapa-botones button { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 9px; }
 .mapa-botones button:hover { background: var(--hundido); }
+.mapa-botones [aria-pressed='true'] { color: var(--gps); }
+.mapa-botones [aria-busy='true'] .icono { animation: girar 1.2s linear infinite; }
+@keyframes girar { to { transform: rotate(1turn); } }
 .leyenda { position: absolute; z-index: 900; left: 14px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 4px 16px; background: var(--superficie); border-radius: 9px; box-shadow: var(--sombra); padding: 8px 14px 6px; font-size: 0.9063rem; font-weight: 600; max-width: calc(100% - 28px); }
 .leyenda > * { display: flex; align-items: center; gap: 7px; }
 .leyenda label { cursor: pointer; }
@@ -527,7 +539,7 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   .lamina-barra { top: 10px; left: 10px; right: 66px; }
   .mapa-botones { top: 10px; right: 10px; }
   .mapa-botones button:nth-child(-n + 2) { display: none; }
-  .leyenda { left: 10px; bottom: 26px; padding: 5px 10px 3px; font-size: 0.8125rem; gap: 2px 11px; max-width: calc(100% - 20px); }
+  .leyenda { left: 10px; bottom: 40px; padding: 5px 10px 3px; font-size: 0.8125rem; gap: 2px 11px; max-width: calc(100% - 20px); }
   .diagrama { padding: 58px 4px 4px; }
   .caja text { font-size: 19px; }
   .caja-valor { display: none; }

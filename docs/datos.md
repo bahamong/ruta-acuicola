@@ -1,6 +1,6 @@
 # De dónde salen los datos
 
-La aplicación trae los 1.122 municipios, distritos y áreas no municipalizadas del DANE, con 515 zonas de granjas, 51 acopios, 2.551 tiendas, 7.057 centros poblados y 6.538 tramos de vía. Corte de los datos: diciembre de 2026.
+La aplicación trae los 1.122 municipios, distritos y áreas no municipalizadas del DANE, con 515 zonas de granjas, 51 acopios, 2.551 tiendas, 7.057 centros poblados, 6.538 tramos de vía entre municipios y 1,4 millones de tramos de calle. Corte de los datos: diciembre de 2026.
 
 Nadie publica cuánto pescado de cultivo se vende en cada pueblo ni cuánto cabe en cada plaza. Por eso cada cifra lleva una marca: **oficial** si se publica para ese lugar, o **estimada** si se calculó a partir de cifras oficiales más amplias. En la aplicación, el detalle de cada lugar explica su caso.
 
@@ -31,7 +31,7 @@ Las vías y las tiendas son datos abiertos, no oficiales: [Overture Maps](https:
 - **Cupo de los acopios.** En las centrales con datos, el volumen que solo superan en uno de cada veinte días. Si no alcanza para el consumo del departamento, y en las plazas y plantas, se estimó con el consumo o la cosecha de su zona.
 - **Pedidos dentro de un municipio.** Se repartieron entre las tiendas conocidas (una cadena pesa 4, una pescadería 3 y un supermercado de barrio 1) y el 25 % entre los centros poblados. Las ventas de cada tienda no son públicas.
 - **Fletes.** Se ajustó una recta a 986 despachos de pescado de 2015 y se llevó a precios de noviembre de 2026: 456.000 COP por viaje y 1.660 por km recorrido para un camión de 8,2 t, y 246.000 más 1.250 por km para un furgón de 2,5 t. El recorrido cuenta ida y regreso.
-- **Distancias.** Camino más rápido por la red vial entre cabeceras. En cinco trayectos largos comprobados, la diferencia con la distancia conocida fue de entre 1 % y 14 %.
+- **Distancias.** Entre municipios, el camino más rápido por la red vial. Dentro de un municipio, el más rápido por 405.000 km de calles y caminos, respetando el sentido de cada una. Cuando se abre un departamento o el país, el trayecto entre una plaza y la cabecera de su municipio se estima como 1,35 veces la línea recta. No se cuentan el tráfico, los cierres ni las restricciones de carga. En cinco trayectos largos comprobados, la diferencia con la distancia conocida fue de entre 1 % y 14 %.
 
 ## Qué es un supuesto
 

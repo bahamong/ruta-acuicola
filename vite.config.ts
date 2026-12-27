@@ -5,7 +5,11 @@ export default defineConfig(({ command }) => ({
   base: process.env.BASE_PATH || '/',
   worker: { format: 'es' as const },
   oxc: { jsx: { runtime: 'automatic' as const, importSource: 'preact' } },
-  build: { target: 'es2023' },
+  build: {
+    target: 'es2023',
+    // Las hojas de calles se piden de a una: ninguna viaja dentro del código.
+    assetsInlineLimit: (archivo: string) => (archivo.endsWith('.bin') ? false : undefined),
+  },
   optimizeDeps: { exclude: ['highs'] },
   // La política de seguridad bloquea los scripts que Vite inserta al desarrollar.
   plugins: command === 'serve'

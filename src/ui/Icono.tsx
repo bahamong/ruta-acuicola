@@ -22,6 +22,7 @@ const TRAZOS = {
   atras: 'M15 5l-7 7 7 7',
   buscar: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5',
   abajo: 'M6 9l6 6 6-6',
+  ubicacion: 'M12 18.500a6.500 6.500 0 100-13 6.500 6.500 0 000 13zM12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22M12 14a2 2 0 100-4 2 2 0 000 4z',
   encuadrar: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
 } as const
 export type NombreIcono = keyof typeof TRAZOS

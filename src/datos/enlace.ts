@@ -31,7 +31,8 @@ interface Cambios {
 /** Arma una zona con los datos reales. */
 type Armar = (a: Ambito) => Promise<Red>
 
-export async function resumir(red: Red, armar: Armar): Promise<Cambios | Red> {
+export async function resumir({ kmCalles: _, ...red }: Red, armar: Armar): Promise<Cambios | Red> {
+  // Lo medido por las calles no viaja: se vuelve a medir al abrir.
   const { nodos, ambito, ...resto } = red
   if (!ambito) return red
   const reales = new Map((await armar(ambito)).nodos.map((n) => [n.id, JSON.stringify(n)]))

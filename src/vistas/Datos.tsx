@@ -295,7 +295,7 @@ function Costos() {
       <fieldset>
         <legend>Carretera</legend>
         <div class="campos">
-          <Campo etiqueta="Factor de carretera" ayuda="Solo dentro de cada municipio: km reales por cada km en línea recta" min={1} max={5} valor={p.factorVial} alCambiar={uno('factorVial')} />
+          <Campo etiqueta="Factor de carretera" ayuda="Donde no se midieron las calles: km reales por cada km en línea recta" min={1} max={5} valor={p.factorVial} alCambiar={uno('factorVial')} />
           <Campo etiqueta="Peso del combustible" ayuda="Parte del costo por km" unidad="%" escala={100} max={100} valor={p.parteCombustible} alCambiar={uno('parteCombustible')} />
         </div>
       </fieldset>

@@ -24,6 +24,11 @@ const zona = (page: Page) => page.locator('.zona-boton')
 
 // El recorrido de bienvenida se prueba aparte.
 test.beforeEach(async ({ page }, info) => {
+  // Un mapa de calles vacío: las pruebas no dependen de un servicio de fuera.
+  await page.route('https://tiles.openfreemap.org/**', (r) =>
+    r.request().url().endsWith('/planet')
+      ? r.fulfill({ json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 } })
+      : r.fulfill({ body: '', contentType: 'application/x-protobuf' }))
   if (!info.title.includes('recorrido')) await page.addInitScript(() => localStorage.setItem('ruta-acuicola-recorrido', 'visto'))
 })
 /** Abre un departamento: es más rápido de calcular que el país. */
@@ -96,6 +101,19 @@ test('editar un dato recalcula, se guarda y se puede deshacer', async ({ page })
   await expect(pedido).toHaveValue(original)
 })
 
+test('recargar justo después de editar no pierde el cambio', async ({ page }) => {
+  await abrirHuila(page, 'datos')
+  await page.getByRole('button', { name: /^Mercados/ }).click()
+  const pedido = page.getByLabel('Pedido de Neiva')
+  for (const v of ['12,5', '13,5', '14,5']) {
+    await pedido.fill(v)
+    // Se recarga en el mismo instante en que se confirma.
+    await Promise.all([page.waitForEvent('load'), pedido.evaluate((x: HTMLInputElement) => { x.blur(); setTimeout(() => location.reload(), 20) })])
+    await page.getByRole('button', { name: /^Mercados/ }).click()
+    await expect(pedido).toHaveValue(v)
+  }
+})
+
 test('se agrega un lugar tocando el mapa y se elimina', async ({ page }) => {
   await abrirHuila(page, 'datos')
   await page.getByRole('button', { name: /^Acopios/ }).click()
@@ -107,6 +125,56 @@ test('se agrega un lugar tocando el mapa y se elimina', async ({ page }) => {
   await page.locator('.inspector').getByRole('button', { name: 'Eliminar' }).click()
   await page.getByRole('button', { name: 'Sí, eliminar' }).click()
   await expect(titulo).toHaveCount(0)
+})
+
+test('un municipio se mide y se dibuja por sus calles @movil', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ruta-acuicola-abierta', 'zona:41001'))
+  const calles = page.waitForResponse((r) => /\/assets\/\d+_\d+_\d+-.*\.bin$/.test(r.url()))
+  const base = page.waitForRequest(/tiles\.openfreemap\.org\/t\//)
+  await page.goto('/')
+  expect((await calles).ok()).toBe(true)
+  await base
+  await expect(ganancia(page)).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.leaflet-gl-layer canvas')).toHaveCount(1)
+  // La casilla lo quita, y la próxima visita lo recuerda.
+  await page.getByLabel('Calles').uncheck()
+  await expect(page.locator('.leaflet-gl-layer')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByLabel('Calles')).not.toBeChecked()
+})
+
+test('sin las calles el municipio se calcula igual', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ruta-acuicola-abierta', 'zona:41001'))
+  await page.route(/\.bin$/, (r) => r.fulfill({ status: 200, body: 'dañado' }))
+  await page.goto('/')
+  await expect(ganancia(page)).toBeVisible({ timeout: 20_000 })
+})
+
+test.describe('ubicación', () => {
+  test.use({ geolocation: { latitude: 4.6486, longitude: -74.0997, accuracy: 30 } })
+  test('el botón lleva a donde está la persona @movil', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await page.goto('/')
+    const boton = page.getByRole('button', { name: 'Ir a mi ubicación' })
+    await boton.click()
+    await expect(boton).toHaveAttribute('aria-pressed', 'true')
+    const punto = page.locator('.aqui')
+    // Queda en el centro del mapa y muy cerca.
+    await expect.poll(async () => {
+      const [m, p] = [await lienzo(page).boundingBox(), await punto.boundingBox()]
+      return Math.hypot(p!.x + p!.width / 2 - m!.x - m!.width / 2, p!.y + p!.height / 2 - m!.y - m!.height / 2)
+    }).toBeLessThan(4)
+    await expect(page.locator('.aqui-halo')).toBeVisible()
+  })
+  test('sin permiso explica cómo activarla', async ({ page }) => {
+    await page.goto('/')
+    // Así responde el navegador cuando la persona dice que no.
+    await page.evaluate(() => {
+      navigator.geolocation.watchPosition = (_, falla) => (falla?.({ code: 1 } as GeolocationPositionError), 1)
+    })
+    await page.getByRole('button', { name: 'Ir a mi ubicación' }).click()
+    await expect(page.getByText('Tu navegador tiene bloqueada la ubicación')).toBeVisible()
+  })
 })
 
 test('cerrar una ruta en uso cambia el plan', async ({ page }) => {
@@ -240,7 +308,7 @@ prueba.describe('sin conexión', () => {
     await page.addInitScript(() => localStorage.setItem('ruta-acuicola-recorrido', 'visto'))
     await page.goto('/')
     await expect.poll(() => page.evaluate(async () => {
-      const urls = (await (await caches.open('ruta-acuicola-v2')).keys()).map((r) => r.url)
+      const urls = (await (await caches.open('ruta-acuicola-v3')).keys()).map((r) => r.url)
       return ['index-', 'Mapa-', 'Informe-', 'Datos-'].every((n) => urls.some((u) => u.includes(n))) && urls.includes(location.origin + '/')
     }), { timeout: 15_000 }).toBe(true)
     await page.waitForLoadState('networkidle')

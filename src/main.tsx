@@ -2,6 +2,7 @@ import { render } from 'preact'
 import '@fontsource-variable/overpass/wght.css'
 import './estilos.css'
 import { App } from './App'
+import { cargarFormas } from './datos/nacional'
 import { iniciar } from './estado/almacen'
 
 const raiz = document.getElementById('app')!
@@ -42,7 +43,7 @@ async function prepararSinConexion() {
   }
   await new Promise((listo) => setTimeout(listo, 1500))
   await Promise.all([
-    import('./vistas/Escenarios'), import('./vistas/Analisis'), import('./vistas/Datos'),
+    cargarFormas(), import('./vistas/Escenarios'), import('./vistas/Analisis'), import('./vistas/Datos'),
     import('./vistas/Modelo'), import('./vistas/Informe'),
   ])
   const vistos = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin))

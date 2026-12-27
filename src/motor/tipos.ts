@@ -119,6 +119,11 @@ export interface Red {
   parametros: Parametros
   /** km medidos por carretera, por id de ruta. Tienen prioridad sobre la línea recta. */
   kmCarretera?: Record<string, number>
+  /**
+   * km que cada viaje hace por las calles de sus municipios. Entre municipios distintos se suman a los de las vías,
+   * y pueden ser negativos cuando el camino real entra sin llegar al centro.
+   */
+  kmCalles?: Record<string, number>
 }
 
 export interface Ruta {

@@ -43,7 +43,7 @@ export default function Modelo() {
       <h2>Cómo se resuelve</h2>
       <p>Es un problema de programación lineal entera mixta. Lo resuelve <a href="https://highs.dev">HiGHS</a>, un optimizador escrito en C++ que corre dentro de tu navegador con WebAssembly.</p>
       <ol>
-        <li>Primero calcula por la red vial el camino entre cada par de lugares.</li>
+        <li>Primero busca el camino más rápido entre cada par de lugares: por las carreteras del país entre municipios y por las calles, con su sentido, dentro de cada uno.</li>
         <li>Luego resuelve una versión que admite acopios abiertos a medias. Empieza con las rutas más baratas y agrega las demás solo si ayudan. El resultado es un techo: ningún plan real puede ganar más.</li>
         <li>Al final decide qué acopios abren del todo y, si se pagan viajes completos, cuántos hacen falta.</li>
       </ol>
@@ -54,12 +54,12 @@ export default function Modelo() {
         <li>El plan muestra lo que convendría con una sola coordinación para toda la red. No describe cómo se mueve hoy el pescado.</li>
         <li>Cada viaje va a un solo destino y vuelve. No se combinan entregas en un mismo recorrido.</li>
         <li>Las especies se tratan como una sola canasta de tilapia, cachama y trucha.</li>
-        <li>Las distancias son entre cabeceras municipales. Dentro de un municipio se estiman en línea recta.</li>
+        <li>Las rutas salen de mapas abiertos: pueden no saber de una obra, un derrumbe o una calle nueva, y no miran el tráfico. Sin conexión, lo que falte medir dentro de un municipio se estima en línea recta.</li>
         <li>Los análisis y la inversión admiten acopios abiertos a medias: muestran tendencias, no cuentas exactas.</li>
       </ul>
 
       <h2>Privacidad</h2>
-      <p>No hay cuentas ni servidor: todo se calcula y se guarda en tu navegador. Solo salen datos si activas las calles del mapa, que se piden a OpenStreetMap, o si compartes un enlace, que lleva dentro tus cambios.</p>
+      <p>No hay cuentas ni servidor: todo se calcula y se guarda en tu navegador. Al acercarte, el mapa pide las calles de la zona que miras a OpenFreeMap, que por eso sabe qué zona es; se apaga en la casilla Calles. Tu ubicación solo se usa si tocas el botón, y nunca se guarda ni se envía. Un enlace compartido lleva dentro tus cambios.</p>
     </article>
   )
 }

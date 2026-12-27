@@ -11,6 +11,7 @@ Trae los 1.122 municipios del DANE con su población, producción piscícola, pr
 ## Qué puedes hacer
 
 - **Abrir cualquier zona.** El país, uno o varios departamentos, o un municipio con sus tiendas y centros poblados. `Ctrl+K` busca entre todos.
+- **Ver la ruta de verdad.** Cada viaje sigue las carreteras y calles por las que iría un camión, con sus sentidos. Al acercarte aparecen calles, barrios y sitios, y el botón de GPS te lleva a donde estás.
 - **Planear un día o una semana.** Con cupo y costo de cada acopio, merma, calidad mínima, multas por faltantes y producto guardado de un día para otro.
 - **Probar escenarios.** Cierra el paso por un municipio, cambia pedidos, precios o combustible, y compara hasta cuatro lado a lado.
 - **Decidir dónde invertir.** Prueba a ampliar acopios, abrir otros o producir más, y ordena lo que más aporta.
@@ -20,7 +21,7 @@ Trae los 1.122 municipios del DANE con su población, producción piscícola, pr
 
 | Un municipio con sus tiendas | Escenarios lado a lado |
 | --- | --- |
-| ![Cali con sus supermercados](docs/municipio.webp) | ![Cuatro escenarios comparados](docs/escenario.webp) |
+| ![Rutas por las calles de Medellín hasta cada supermercado](docs/municipio.webp) | ![Cuatro escenarios comparados](docs/escenario.webp) |
 
 | Cuánto cuesta llegar | En el celular |
 | --- | --- |
@@ -36,7 +37,7 @@ El plan es lo que convendría si alguien coordinara toda la red. No describe có
 
 ## Liviana a propósito
 
-- La primera visita descarga cerca de 215 kB comprimidos de código y datos, más las letras y el relieve. La integración continua falla si crece demasiado.
+- La primera visita descarga cerca de 220 kB comprimidos de código y datos, más las letras y el relieve. El mapa de calles se carga solo al acercarse, y las calles para calcular rutas vienen en 217 hojas: se baja la de la zona que miras. La integración continua falla si crece demasiado.
 - El plan del país viene calculado. El optimizador (1,4 MB) solo se descarga cuando cambias algo.
 - Los procesos de cálculo se cierran tras 15 segundos sin uso para devolver la memoria.
 
@@ -47,7 +48,7 @@ Requiere Node 22 o posterior.
 ```bash
 npm install
 npm run dev      # servidor local
-npm test         # motor, datos y los 1.122 municipios
+npm test         # motor, rutas, datos y los 1.122 municipios
 npm run build
 npm run e2e      # navegador; la primera vez: npx playwright install chromium
 ```
@@ -56,6 +57,7 @@ npm run e2e      # navegador; la primera vez: npx playwright install chromium
 | --- | --- |
 | `src/motor` | Modelo matemático, vías, escenarios, inversión y análisis. No depende de la interfaz |
 | `src/calculo` | Procesos en segundo plano |
+| `src/calles` | Rutas por las calles reales, en su propio proceso |
 | `src/datos` | Datos del país, CSV, enlaces y validación |
 | `src/estado` | Estado, historial y redes guardadas |
 | `src/ui`, `src/vistas` | Interfaz en Preact |
@@ -65,10 +67,10 @@ Si cambias los datos o el modelo, vuelve a calcular el plan inicial con `npm run
 
 ## Privacidad
 
-Todo se guarda en tu navegador. La única conexión externa es opcional: la capa de calles pide imágenes a OpenStreetMap. Un enlace compartido lleva dentro tus cambios: quien lo tenga puede verlos.
+Todo se guarda en tu navegador. Al acercarte, el mapa pide las calles de la zona que miras a [OpenFreeMap](https://openfreemap.org), gratis y sin clave; se apaga en la casilla Calles. Tu ubicación solo se lee si tocas el botón, y no se guarda ni se envía. Un enlace compartido lleva dentro tus cambios: quien lo tenga puede verlos.
 
 ## Créditos
 
-Datos del [DANE](https://www.dane.gov.co), la [AUNAP](https://www.aunap.gov.co), el [Ministerio de Agricultura](https://www.minagricultura.gov.co), el [Ministerio de Transporte](https://www.mintransporte.gov.co) y el [INVIMA](https://www.invima.gov.co). Vías y tiendas de [Overture Maps](https://overturemaps.org) y [OpenStreetMap](https://www.openstreetmap.org/copyright), relieve de [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), ríos y límites de [Natural Earth](https://www.naturalearthdata.com). Mapa con [Leaflet](https://leafletjs.com) y tipografía [Overpass](https://overpassfont.org).
+Datos del [DANE](https://www.dane.gov.co), la [AUNAP](https://www.aunap.gov.co), el [Ministerio de Agricultura](https://www.minagricultura.gov.co), el [Ministerio de Transporte](https://www.mintransporte.gov.co) y el [INVIMA](https://www.invima.gov.co). Vías y tiendas de [Overture Maps](https://overturemaps.org) y [OpenStreetMap](https://www.openstreetmap.org/copyright), relieve de [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), ríos y límites de [Natural Earth](https://www.naturalearthdata.com). Mapa con [Leaflet](https://leafletjs.com) y [MapLibre](https://maplibre.org), calles de [OpenFreeMap](https://openfreemap.org) y [OpenMapTiles](https://openmaptiles.org) y tipografía [Overpass](https://overpassfont.org).
 
 Este proyecto no es oficial ni tiene relación con esas entidades. Código con licencia [MIT](LICENSE); los datos conservan la de su fuente.

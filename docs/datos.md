@@ -1,6 +1,6 @@
 # De dónde salen los datos
 
-La aplicación trae los 1.122 municipios, distritos y áreas no municipalizadas del DANE, con 515 zonas de granjas, 51 acopios, 2.553 tiendas, 7.057 centros poblados y 6.538 tramos de vía. Corte de los datos: diciembre de 2026.
+La aplicación trae los 1.122 municipios, distritos y áreas no municipalizadas del DANE, con 515 zonas de granjas, 51 acopios, 2.551 tiendas, 7.057 centros poblados y 6.538 tramos de vía. Corte de los datos: diciembre de 2026.
 
 Nadie publica cuánto pescado de cultivo se vende en cada pueblo ni cuánto cabe en cada plaza. Por eso cada cifra lleva una marca: **oficial** si se publica para ese lugar, o **estimada** si se calculó a partir de cifras oficiales más amplias. En la aplicación, el detalle de cada lugar explica su caso.
 

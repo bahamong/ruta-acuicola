@@ -1,0 +1,33 @@
+import { render } from 'preact'
+import '@fontsource-variable/overpass/wght.css'
+import './estilos.css'
+import { App } from './App'
+
+render(<App />, document.getElementById('app')!)
+
+if (import.meta.env.PROD) {
+  // Tras publicar una versión nueva, una pestaña vieja pide archivos que ya no existen.
+  addEventListener('vite:preloadError', () => {
+    const antes = Number(sessionStorage.getItem('recarga') ?? 0)
+    if (!navigator.onLine || Date.now() - antes < 60_000) return
+    sessionStorage.setItem('recarga', String(Date.now()))
+    location.reload()
+  })
+  if ('serviceWorker' in navigator) addEventListener('load', () => prepararSinConexion().catch(() => {}))
+}
+
+/** Deja guardadas la página y todas las vistas. El optimizador se guarda la primera vez que se usa. */
+async function prepararSinConexion() {
+  const { serviceWorker } = navigator
+  await serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
+  if (!serviceWorker.controller) {
+    await new Promise((listo) => serviceWorker.addEventListener('controllerchange', listo, { once: true }))
+  }
+  await new Promise((listo) => setTimeout(listo, 1500))
+  await Promise.all([
+    import('./vistas/Escenarios'), import('./vistas/Analisis'), import('./vistas/Datos'),
+    import('./vistas/Modelo'), import('./vistas/Informe'),
+  ])
+  const vistos = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin))
+  await Promise.all([location.origin + location.pathname, ...new Set(vistos)].map((u) => fetch(u)))
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Ruta Acuícola",
+  "short_name": "Ruta Acuícola",
+  "description": "Planea la distribución de pescado entre estaciones, acopios y supermercados.",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e3ece5",
+  "theme_color": "#0b5d43",
+  "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
